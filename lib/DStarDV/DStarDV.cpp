@@ -99,7 +99,10 @@ void DStarDV::pushScrambled(FrameData data, bool whole)
     {
         scrambleReverseOutput(data.data + 9, 3);
     }
-    xQueueSend(comBuffer, (void*) &data, 0);
+    if(comBuffer != nullptr)
+    {
+        xQueueSend(comBuffer, (void*) &data, 0);
+    }
 }
 
 void DStarDV::setDataOutput(Stream* outputStream)
@@ -239,12 +242,12 @@ void DStarDV::setMSG(const String& msg)
     {
         auto offsetInMsg = BYTES_PER_PACKET_SLOW * i;
         p_data[0] = PKT_TYPE_MSG | (0xFF & i);
-        p_data[1] = msg[0 + offsetInMsg];
-        p_data[2] = msg[1 + offsetInMsg];
+        p_data[1] = buff[0 + offsetInMsg];
+        p_data[2] = buff[1 + offsetInMsg];
         pushScrambled(data);
-        p_data[0] = msg[2 + offsetInMsg];
-        p_data[1] = msg[3 + offsetInMsg];
-        p_data[2] = msg[4 + offsetInMsg];
+        p_data[0] = buff[2 + offsetInMsg];
+        p_data[1] = buff[3 + offsetInMsg];
+        p_data[2] = buff[4 + offsetInMsg];
         pushScrambled(data);
     }
 }
@@ -357,6 +360,16 @@ void DStarDV::setDPRS(uint8_t* msg, uint size, bool useFastDV)
     }
 }
 
+void DStarDV::addFillFrames(uint count)
+{
+    for(uint i = 0; i < count; i++)
+    {
+        FrameData data;
+        data.fillEmpty();
+        pushScrambled(data);
+    }
+}
+
 DStarDV::FrameData IRAM_ATTR DStarDV::getNextData()
 {
     //first and every 21st packet is sync one
@@ -364,11 +377,14 @@ DStarDV::FrameData IRAM_ATTR DStarDV::getNextData()
     if(dataCounter  == 21)
     {
         dataCounter = 0;
-        memcpy(data.data, syncFrame, sizeof(FrameData));
+        memcpy(data.data, syncFrame, DSTAR_FRAME_SIZE);
     }
     else
     {
-        xQueueReceiveFromISR(comBuffer, (void*) &data, 0);
+        if(comBuffer == nullptr || xQueueReceiveFromISR(comBuffer, (void*) &data, 0) != pdTRUE)
+        {
+            data.fillEmpty();
+        }
     }
     dataCounter++;
     return data;

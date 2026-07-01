@@ -1,5 +1,10 @@
 .pio
 .pro
+.vscode/
+results/
+src/data/config.txt
+src/data/networks.txt
+__pycache__/
 # Prerequisites
 *.d
 

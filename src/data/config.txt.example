@@ -1,5 +1,6 @@
 Callsign=YOURCAL
 QRT=434.800
+TxQRT=0.000
 dStarMsg=D-Star Beacon
 dprsMsg=ESP32 D-Star Beacon
 BeaconInterval=30
@@ -11,3 +12,38 @@ Companion=CQCQCQ
 Offset=0.0
 useFastData=true
 useFastGPS=true
+UseManualLocation=false
+ManualLatitude=0.000000
+ManualLongitude=0.000000
+ManualAltitudeFeet=0
+
+# WiFi configuration.
+# WifiMode=ap keeps the built-in D-StarBeacon access point.
+# WifiMode=client tries the configured AP, then falls back to D-StarBeacon.
+WifiMode=ap
+WifiSsid=
+WifiPassword=
+WifiSecurity=wpa2
+WifiDhcp=true
+WifiStaticIp=
+WifiGateway=
+WifiSubnet=255.255.255.0
+WifiDns=
+
+# Advanced RF compatibility option for web-originated RS-MS1 text.
+# Normal/default is no extra D-Star fill frames.
+# Raise these only if a receiver needs extra settling margin before/after app data.
+AppDataTxLeadFillFrames=0
+AppDataTxTrailFillFrames=0
+
+# Power management for LilyGO T-BEAM-AXP2101-V1.2.
+# Safe default: do not charge anything unless you explicitly select a LiPo profile
+# and enable charging. LiFePO4 is monitor-only because AXP2101 charge targets
+# start at 4.0V, above the normal LiFePO4 termination voltage.
+BatteryProfile=no-charge
+BatteryChargingEnabled=false
+BatteryChargeVoltageMv=4200
+BatteryChargeCurrentMa=0
+VbusCurrentLimitMa=500
+LowBatteryWarnPercent=10
+LowBatteryShutdownPercent=5

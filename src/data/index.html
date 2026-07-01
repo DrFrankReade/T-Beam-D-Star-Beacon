@@ -1,55 +1,162 @@
-<!DOCTYPE html>
-<html><head><title>D-Star beacon</title><meta charset="UTF-8"></head>
-<body><h1>D-Star beacon</h1>
-<form method="POST" id="ConfigForm" action="index.html"><table><tbody>
-<tr><th>Item</th><th>Value</th></tr>
-<tr><td>Callsign (max 8 chars)</td><td><input name="Callsign" type="text" maxlength="8"></td></tr>
-<tr><td>Destination (max 8 chars)</td><td><input name="Destination" type="text" maxlength="8"></td></tr>
-<tr><td>Repeater (max 8 chars)</td><td><input name="Repeater" type="text" maxlength="8"></td></tr>
-<tr><td>Companion (max 8 chars)</td><td><input name="Companion" type="text" maxlength="8"></td></tr>
-<tr><td>APRS SSID</td><td><select name="Suffix" id="Suffix">
-<option value="0">Primary station (none)</option>
-<option value="1">Generic additional station: -1</option>
-<option value="2">Generic additional station: -2</option>
-<option value="3">Generic additional station: -3</option>
-<option value="4">Generic additional station: -4</option>
-<option value="5">Other network (D-Star, 3G): -5</option>
-<option value="6">Satellite: -6</option>
-<option value="7">Handheld radio: -7</option>
-<option value="8">Boat/ship: -8</option>
-<option value="9">Mobile station: -9</option>
-<option value="10">APRS-IS (no radio): -10</option>
-<option value="11">Balloon, aircraft, spacecraft: -11</option>
-<option value="12">APRStt, DTMF,..(one way): -12</option>
-<option value="13">Weather station: -13</option>
-<option value="14">Freight vehicle: -14</option>
-<option value="15">Generic additional station: -15</option>
-</select></td></tr>
-<tr><td>APRS symbol</td><td><input name="aprsSymbol" type="text" maxlength="2"></td></tr>
-<tr><td>QRT [MHz]</td><td><input name="QRT" type="text"></td></tr>
-<tr><td>Offset [kHz]</td>
-<td><input name="Offset" id="OffsetInput" type="number" step="0.001"></td>
-<td><input type="button" value="&lt;---" onclick="addAFC()"/></td>
-<td id="afcVal"></td></tr>
-<tr><td>TX Power [dBm] 2..17</td><td><input name="PWR" type="number" min="2" max="17"></td></tr>
-<tr><td>dStarMsg (max 20 chars)</td><td><input name="dStarMsg" type="text" maxlength="20"></td></tr>
-<tr><td>dprsMsg (max 67 chars)</td><td><input name="dprsMsg" type="text" maxlength="67"></td></tr>
-<tr><td>BeaconInterval [s] (0=off)</td><td><input name="BeaconInterval" type="number"></td></tr>
-<tr><td>Use DV fast data for TX</td><td><input type="checkbox" id="useFastData" name="useFastData"></td></tr>
-<tr><td>Use DV fast data for GPS</td><td><input type="checkbox" id="useFastGPS" name="useFastGPS"></td></tr>
-</tbody></table></form>
-<button type="submit" form="ConfigForm">Submit</button>
+<!doctype html>
+<html><head><title>T-Beam D-Star Beacon</title><meta charset="UTF-8">
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f5f7f8;color:#111}
+header{background:#17202a;color:#fff;padding:12px 16px}
+h1{font-size:20px;margin:0}
+nav{display:flex;gap:8px;background:#e1e7eb;padding:8px 16px}
+button{padding:7px 12px;border:1px solid #8996a0;background:#fff;border-radius:4px}
+button.active{background:#17202a;color:#fff}
+main{padding:16px;max-width:900px}
+.tab{display:none}.tab.active{display:block}
+.grid{display:grid;grid-template-columns:190px minmax(180px,360px);gap:8px 12px;align-items:center}
+input,select,textarea{font:inherit;padding:6px;border:1px solid #aab4bc;border-radius:4px;background:#fff;box-sizing:border-box;width:100%}
+textarea{min-height:112px;resize:vertical}
+textarea.receive-log{min-height:192px;overflow:auto}
+.row{margin:10px 0}.status{margin-left:8px;color:#334}
+#GpsStatus{white-space:pre-line}
+.inline{display:flex;gap:8px;align-items:center}
+.inline input{width:auto}
+</style></head>
+<body><header><h1>T-Beam D-Star Beacon</h1></header>
+<nav><button id="MessagesTab" class="active" onclick="showTab('Messages')">Messages</button><button id="GpsTab" onclick="showTab('Gps')">GPS</button><button id="ConfigTab" onclick="showTab('Config')">Config</button></nav>
+<main>
+<section id="Messages" class="tab active">
+<form id="MessageForm">
+<input type="hidden" name="AppPayloadToMode" value="destination">
+<div class="grid">
+<label for="DestinationCallsign">Destination call sign</label><input id="DestinationCallsign" name="DestinationCallsign" maxlength="8">
+<label for="AppMessage">Transmit Text</label><textarea id="AppMessage" name="AppMessage" maxlength="128"></textarea>
+<label for="AppReceivedText">Received Text</label><textarea id="AppReceivedText" class="receive-log" readonly></textarea>
+<label>RF path</label><div id="MessageRoute"></div>
+</div>
+<div class="row"><button type="submit">Send</button><span id="MessageStatus" class="status"></span></div>
+</form>
+</section>
+<section id="Gps" class="tab">
+<form id="GpsForm">
+<div id="GpsStatus" class="row"></div>
+<div class="grid">
+<label>Use manual coordinates</label><input type="checkbox" id="UseManualLocation" name="UseManualLocation">
+<label>Latitude</label><input name="ManualLatitude" type="number" min="-90" max="90" step="0.000001">
+<label>Longitude</label><input name="ManualLongitude" type="number" min="-180" max="180" step="0.000001">
+<label>Altitude [ft]</label><input name="ManualAltitudeFeet" type="number" step="1">
+</div>
+<div class="row"><button type="submit">Save GPS</button><span id="GpsSaveStatus" class="status"></span></div>
+</form>
+</section>
+<section id="Config" class="tab">
+<form method="POST" id="ConfigForm" action="index.html">
+<input type="hidden" name="_form" value="1">
+<div class="grid">
+<label>My call sign</label><input name="Callsign" maxlength="8">
+<label>Rig ID</label><input name="RigId" maxlength="4">
+<label>YOUR call sign</label><input name="Companion" maxlength="8">
+<label>RPT1</label><input name="Repeater" maxlength="8">
+<label>RPT2</label><input name="Destination" maxlength="8">
+<label>RX frequency [MHz]</label><input name="QRT" type="text">
+<label>TX frequency [MHz]</label><input name="TxQRT" type="text">
+<label>Offset trim [kHz]</label><div class="inline"><input name="Offset" id="OffsetInput" type="number" step="0.001"><button type="button" onclick="addAFC()">AFC</button><span id="afcVal"></span></div>
+<label>TX power [dBm]</label><input name="PWR" type="number" min="2" max="17">
+<label>Native DV</label><input name="dStarMsg" maxlength="20">
+<label>DPRS text</label><input name="dprsMsg" maxlength="67">
+<label>Beacon interval [s]</label><input name="BeaconInterval" type="number">
+<label>APRS SSID</label><select name="Suffix" id="Suffix">
+<option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option>
+<option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
+<option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option>
+<option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option>
+</select>
+<label>APRS symbol</label><input name="aprsSymbol" maxlength="2">
+<label>Fast data TX</label><input type="checkbox" id="useFastData" name="useFastData">
+<label>Fast data GPS</label><input type="checkbox" id="useFastGPS" name="useFastGPS">
+<label>Battery profile</label><select name="BatteryProfile" id="BatteryProfile">
+<option value="no-charge">No charging</option><option value="none">No battery installed</option>
+<option value="lifepo4">LiFePO4 monitor only</option><option value="lipo">LiPo/Li-ion</option>
+</select>
+<label>Enable LiPo charging</label><input type="checkbox" id="BatteryChargingEnabled" name="BatteryChargingEnabled">
+<label>Charge voltage [mV]</label><select name="BatteryChargeVoltageMv" id="BatteryChargeVoltageMv">
+<option value="4000">4000</option><option value="4100">4100</option><option value="4200">4200</option>
+</select>
+<label>Charge current [mA]</label><input name="BatteryChargeCurrentMa" type="number" min="0" max="1000" step="25">
+<label>USB current limit [mA]</label><input name="VbusCurrentLimitMa" type="number" min="100" max="2000" step="100">
+<label>Low battery warn [%]</label><input name="LowBatteryWarnPercent" type="number" min="5" max="20">
+<label>Low battery shutdown [%]</label><input name="LowBatteryShutdownPercent" type="number" min="0" max="15">
+<label>Power status</label><div id="PowerStatus"></div>
+</div>
+<div class="row"><button type="submit">Save</button><button type="button" onclick="testTx()">Native TX</button><span id="ConfigStatus" class="status"></span></div>
+</form>
+</section>
+</main>
 <script>
-fetch('/api/config').then(function(r){return r.json();}).then(function(cfg){
-['Callsign','Destination','Repeater','Companion','aprsSymbol','QRT','Offset','PWR','dStarMsg','dprsMsg','BeaconInterval'].forEach(function(k){
-  var e=document.querySelector('[name="'+k+'"]');if(e)e.value=cfg[k];
-});
-document.getElementById('afcVal').textContent=cfg.AFC+' [kHz]';
-document.getElementById('Suffix').selectedIndex=parseInt(cfg.Suffix)||0;
-document.querySelector('[name="useFastData"]').checked=cfg.useFastData;
-document.querySelector('[name="useFastGPS"]').checked=cfg.useFastGPS;
-window._afc=parseFloat(cfg.AFC);window._offset=parseFloat(cfg.Offset);
-});
-function addAFC(){var e=document.getElementById('OffsetInput');e.value=(window._offset+window._afc).toFixed(3);}
+var messageTouched=false, cfgCache={};
+function q(s){return document.querySelector(s)}
+function showTab(name){
+  ['Messages','Gps','Config'].forEach(function(n){document.getElementById(n).classList.toggle('active',n===name);document.getElementById(n+'Tab').classList.toggle('active',n===name)})
+  if(name==='Gps'){loadGps()}
+  if(name==='Config'){loadConfig()}
+}
+function setField(name,value){var e=q('[name="'+name+'"]');if(e)e.value=value==null?'':value}
+function setChecked(name,value){var e=q('[name="'+name+'"]');if(e)e.checked=!!value}
+function fillConfig(cfg){
+  cfgCache=cfg;
+  ['Callsign','RigId','Destination','Repeater','Companion','aprsSymbol','QRT','TxQRT','Offset','PWR','dStarMsg','dprsMsg','BeaconInterval','BatteryChargeCurrentMa','VbusCurrentLimitMa','LowBatteryWarnPercent','LowBatteryShutdownPercent'].forEach(function(k){setField(k,cfg[k])});
+  document.getElementById('Suffix').value=String(cfg.Suffix||0);
+  document.getElementById('BatteryProfile').value=cfg.BatteryProfile||'no-charge';
+  document.getElementById('BatteryChargeVoltageMv').value=String(cfg.BatteryChargeVoltageMv||4200);
+  document.getElementById('PowerStatus').textContent=cfg.PowerStatus||'unknown';
+  document.getElementById('afcVal').textContent=(cfg.AFC||'0.000')+' kHz';
+  setChecked('useFastData',cfg.useFastData);setChecked('useFastGPS',cfg.useFastGPS);setChecked('BatteryChargingEnabled',cfg.BatteryChargingEnabled);
+  if(!messageTouched){document.getElementById('DestinationCallsign').value=cfg.Companion||'CQCQCQ'}
+  window._afc=parseFloat(cfg.AFC||0);window._offset=parseFloat(cfg.Offset||0);
+}
+async function loadConfig(){var r=await fetch('/api/config');fillConfig(await r.json())}
+async function loadMessages(){
+  var r=await fetch('/api/messages');var m=await r.json();
+  var source=m.AppReceivedCallsign||'', text=m.AppReceivedText||'', history=m.AppReceivedHistory||'';
+  var raw=m.AppDataRxLastEscaped||'';
+  var age=m.LastAppReceivedMillis?Math.max(0,Math.round(((m.NowMillis||0)-m.LastAppReceivedMillis)/1000))+'s ago':'none';
+  var received=document.getElementById('AppReceivedText');
+  received.value=history||(text?((source?source+': ':'')+text):(raw?'[raw app-data] '+raw:''));
+  received.scrollTop=received.scrollHeight;
+  document.getElementById('MessageRoute').textContent='RX '+m.RXFrequency+' MHz / TX '+m.TXFrequency+' MHz '+(m.Duplex?'duplex':'simplex')+', max 128 chars\nlast text '+age+', msg '+(m.AppReceivedCount||0)+', raw '+(m.AppDataRxLineCount||0)+', pending '+(m.AppDataRxPendingLen||0)+', ignored '+(m.AppDataRxIgnoredLineCount||0)+', bad text '+(m.AppDataRxRejectedLineCount||0)+'\napp TO '+(m.AppDataTxPayloadTo||'blank')+', ctrl '+(m.AppControl||'')+', len '+(m.AppDataTxLen||0);
+  if(!messageTouched){document.getElementById('DestinationCallsign').value=m.DestinationCallsign||'CQCQCQ'}
+}
+function fillGps(gps){
+  setField('ManualLatitude',gps.ManualLatitude);
+  setField('ManualLongitude',gps.ManualLongitude);
+  setField('ManualAltitudeFeet',gps.ManualAltitudeFeet);
+  setChecked('UseManualLocation',gps.UseManualLocation);
+  document.getElementById('GpsStatus').textContent=
+    'Active '+(gps.ActiveLocationSource||'none')+': '+(gps.ActiveLatitude||'0')+', '+(gps.ActiveLongitude||'0')+' alt '+(gps.ActiveAltitudeFeet||0)+' ft\n'+
+    'GPS sats '+(gps.Satellites||0)+' HDOP '+(gps.HDOP||'?')+' fix '+(gps.GpsLocationValid?'yes':'no')+' age '+(gps.GpsLocationAgeMs||-1)+' ms\n'+
+    'UTC '+((gps.UtcDate||'')+' '+(gps.UtcTime||'')).trim()+'\n'+
+    'NMEA chars '+(gps.CharsProcessed||0)+' sentences '+(gps.SentencesWithFix||0)+' bad '+(gps.FailedChecksum||0);
+}
+async function loadGps(){var r=await fetch('/api/gps');fillGps(await r.json())}
+function addAFC(){var e=document.getElementById('OffsetInput');e.value=((window._offset||0)+(window._afc||0)).toFixed(3)}
+async function saveConfig(ev){
+  ev.preventDefault();var status=document.getElementById('ConfigStatus');status.textContent='saving';
+  var r=await fetch('/api/config',{method:'POST',body:new URLSearchParams(new FormData(document.getElementById('ConfigForm')))});
+  status.textContent=r.ok?'saved':'save failed';if(r.ok)fillConfig(await r.json());
+}
+async function sendMessage(ev){
+  ev.preventDefault();var status=document.getElementById('MessageStatus');status.textContent='sending';
+  var r=await fetch('/api/messages',{method:'POST',body:new URLSearchParams(new FormData(document.getElementById('MessageForm')))});
+  var m=await r.json();status.textContent=(r.ok&&m.queued)?'sent':'not sent';messageTouched=false;await loadMessages();
+}
+async function saveGps(ev){
+  ev.preventDefault();var status=document.getElementById('GpsSaveStatus');status.textContent='saving';
+  var data=new FormData(document.getElementById('GpsForm'));
+  data.set('UseManualLocation',document.getElementById('UseManualLocation').checked?'true':'false');
+  var r=await fetch('/api/gps',{method:'POST',body:new URLSearchParams(data)});
+  status.textContent=r.ok?'saved':'save failed';fillGps(await r.json());
+}
+async function testTx(){var s=document.getElementById('ConfigStatus');s.textContent='TX requested';var r=await fetch('/api/testtx',{method:'POST'});s.textContent=r.ok?'TX queued':'TX rejected'}
+document.getElementById('ConfigForm').addEventListener('submit',saveConfig);
+document.getElementById('MessageForm').addEventListener('submit',sendMessage);
+document.getElementById('GpsForm').addEventListener('submit',saveGps);
+document.getElementById('MessageForm').addEventListener('input',function(){messageTouched=true});
+loadConfig().then(loadMessages);setInterval(loadMessages,1000);setInterval(function(){if(document.getElementById('Gps').classList.contains('active'))loadGps()},5000);
 </script>
 </body></html>

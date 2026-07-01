@@ -36,8 +36,11 @@ public:
     void receiveSyncData(uint8_t* buff);
     void reset();
     const uint8_t* getDStarMsg();
+    // Native radio display text, limited to the D-Star 20-character DV message.
     void setMSG(const String& msg);
+    // Generic D-Star app-data stream used for DPRS, RS-MS1 text, and future pictures.
     void setDPRS(uint8_t* msg, uint size, bool useFastDV = false);
+    void addFillFrames(uint count);
     FrameData getNextData();
     bool haveDStarMsg() const
     {

@@ -1,5 +1,5 @@
 #include "BitSlicer.h"
-#include <Streaming.h>
+#include <Arduino.h>
 #include <string.h>
 
 namespace
@@ -18,12 +18,6 @@ bool BitSlicer::processDataFrame()
         receivedAmbeByteNr = 0;
         if(!isSyncVrame)
         {
-            Serial << "Failed sync!";
-            for(uint i = 0; i < DSTAR_FRAME_SIZE; i++)
-            {
-                Serial << _HEX(m_dataBuff[i]) << ",";
-            }
-            Serial << endl;
             return true;
         }
         memcpy(m_dataBuffSync, m_dataBuff, DSTAR_FRAME_SIZE);
