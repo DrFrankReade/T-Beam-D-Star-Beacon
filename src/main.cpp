@@ -57,7 +57,7 @@ body{font:15px Arial;margin:10px;max-width:920px;color:#111}button,input,select,
 </style></head><body><h2>T-Beam D-Star Beacon</h2><button id=mb onclick="tab('m')">Messages</button><button id=pb onclick="tab('p')">Pictures</button><button id=gb onclick="tab('g')">GPS</button><button id=cb onclick="tab('c')">Config</button>
 <section id=m class=p><form id=mf><input type=hidden name=AppPayloadToMode value=destination><div id=cl class=chat></div><div class=dest><label for=dc>Destination call sign</label><input id=dc name=DestinationCallsign maxlength=8 autocomplete=off autocapitalize=characters></div><div class=sendrow><label>Transmit Text<textarea class=msg name=AppMessage maxlength=128></textarea></label><button id=sb>Send</button></div><div><span id=cc class=s>0/128</span> <span id=ms class=s></span></div><div id=rt class="s foot"></div></form></section>
 <section id=p class=p><div class=picgrid><div class=pane><b>Received Picture</b><br><canvas id=prx class=pic width=320 height=240></canvas><div id=pm class=s></div><div id=pbar class=bar><span></span></div></div><div class=pane><b>Transmit Picture</b><br><canvas id=ptx class=pic width=320 height=240></canvas><form id=pf><label>Image file<input id=pfile type=file accept=image/*></label><div class=row><label class=grow>Destination call sign<input name=PictureDestination maxlength=8 autocomplete=off autocapitalize=characters></label><label class=mini>Picture #<input name=PictureNumber type=number min=0 max=255 value=68></label><label class=mini>Quality<select name=PictureQuality><option value=25>25%</option><option value=50>50%</option><option value=75 selected>75%</option></select></label><label class=mini>Size<select name=PictureSize><option value=160x120>160x120</option><option value=320x240 selected>320x240</option><option value=640x480>640x480</option></select></label></div><label>Attached message<input name=PictureMessage maxlength=80></label><label><input name=PictureUseGps type=checkbox> Current GPS position</label><button id=psb>Send Picture</button><span id=pts class=s></span></form></div></div></section>
-<section id=g class=p><form id=gf><div id=gs class=s></div><div class=g><label><input name=UseManualLocation type=checkbox> Use manual coordinates</label><span></span><label>Latitude<input name=ManualLatitude type=number step=.000001 min=-90 max=90></label><label>Longitude<input name=ManualLongitude type=number step=.000001 min=-180 max=180></label><label>Altitude ft<input name=ManualAltitudeFeet type=number step=1></label></div><button>Save GPS</button><span id=gpss class=s></span></form></section>
+<section id=g class=p><form id=gf><div id=gs class=s></div><div id=gl class=s></div><div class=g><label><input name=UseManualLocation type=checkbox> Use manual coordinates</label><span></span><label>Latitude<input name=ManualLatitude type=number step=.000001 min=-90 max=90></label><label>Longitude<input name=ManualLongitude type=number step=.000001 min=-180 max=180></label><label>Altitude ft<input name=ManualAltitudeFeet type=number step=1></label></div><button>Save GPS</button><span id=gpss class=s></span></form></section>
 <section id=c class=p><form id=cf><input type=hidden name=_form value=1>
 <fieldset><legend>D-Star</legend><div class=g><label>My call<input name=Callsign maxlength=8></label><label>Rig ID<input name=RigId maxlength=4></label><label>YOUR call<input name=Companion maxlength=8></label><label>RPT1<input name=Repeater maxlength=8></label><label>RPT2<input name=Destination maxlength=8></label></div></fieldset>
 <fieldset><legend>RF</legend><div class=g><label>RX MHz<input name=QRT></label><label>TX MHz, 0=simplex<input name=TxQRT></label><label>Trim kHz<input name=Offset type=number step=.001></label><label>Power dBm<input name=PWR type=number min=2 max=17></label><label><input name=useFastData type=checkbox> Fast data TX</label></div></fieldset>
@@ -69,7 +69,7 @@ let D=document,T=0,L=0,G=0,W0={},B=[],MI=0,LP=0,PI=0,PK='',PP=0,RQ=75,TXI=0,TXIM
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function cc(){F('cc').textContent=(N('AppMessage').value.length||0)+'/128'}
 function wifiChanged(){return ['WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns'].some(k=>(N(k).value||'')!=(W0[k]||''))||N('WifiDhcp').checked!=!!W0.WifiDhcp}
 function fill(c){['Callsign','RigId','Companion','Repeater','Destination','QRT','TxQRT','Offset','PWR','dStarMsg','dprsMsg','BeaconInterval','Suffix','aprsSymbol','WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns','BatteryChargeCurrentMa','VbusCurrentLimitMa','LowBatteryWarnPercent','LowBatteryShutdownPercent'].forEach(k=>v(k,c[k]));v('WifiPassword','');N('WifiPassword').placeholder=c.WifiPasswordSet?'leave blank to keep current':'not set';v('BatteryProfile',c.BatteryProfile||'no-charge');v('BatteryChargeVoltageMv',c.BatteryChargeVoltageMv||4200);ch('useFastData',c.useFastData);ch('useFastGPS',c.useFastGPS);ch('WifiDhcp',c.WifiDhcp!==false);ch('BatteryChargingEnabled',c.BatteryChargingEnabled);F('ps').textContent=(c.PowerStatus||'')+(c.PowerChargerEnabled?' charger enabled':(c.PowerDisableReason?' charger off: '+c.PowerDisableReason:''));W0={WifiMode:c.WifiMode||'ap',WifiSsid:c.WifiSsid||'',WifiSecurity:c.WifiSecurity||'wpa2',WifiDhcp:c.WifiDhcp!==false,WifiStaticIp:c.WifiStaticIp||'',WifiGateway:c.WifiGateway||'',WifiSubnet:c.WifiSubnet||'255.255.255.0',WifiDns:c.WifiDns||''};if(!T){v('DestinationCallsign',c.Companion||'CQCQCQ')}v('PictureDestination',c.Companion||'CQCQCQ')}async function lc(){let r=await fetch('/api/config');fill(await r.json());L=1}
-function fg(g){ch('UseManualLocation',g.UseManualLocation);v('ManualLatitude',g.ManualLatitude);v('ManualLongitude',g.ManualLongitude);v('ManualAltitudeFeet',g.ManualAltitudeFeet);F('gs').textContent='Active '+(g.ActiveLocationSource||'none')+': '+(g.ActiveLatitude||'0')+', '+(g.ActiveLongitude||'0')+' alt '+(g.ActiveAltitudeFeet||0)+' ft\nGPS sats '+(g.Satellites||0)+' HDOP '+(g.HDOP||'?')+' fix '+(g.GpsLocationValid?'yes':'no')+' age '+(g.GpsLocationAgeMs||-1)+' ms\nUTC '+((g.UtcDate||'')+' '+(g.UtcTime||'')).trim()+'\nNMEA chars '+(g.CharsProcessed||0)+' sentences '+(g.SentencesWithFix||0)+' bad '+(g.FailedChecksum||0)}
+function fg(g){ch('UseManualLocation',g.UseManualLocation);v('ManualLatitude',g.ManualLatitude);v('ManualLongitude',g.ManualLongitude);v('ManualAltitudeFeet',g.ManualAltitudeFeet);F('gs').textContent='Active '+(g.ActiveLocationSource||'none')+': '+(g.ActiveLatitude||'0')+', '+(g.ActiveLongitude||'0')+' alt '+(g.ActiveAltitudeFeet||0)+' ft\nGPS sats '+(g.Satellites||0)+' HDOP '+(g.HDOP||'?')+' fix '+(g.GpsLocationValid?'yes':'no')+' age '+(g.GpsLocationAgeMs||-1)+' ms\nUTC '+((g.UtcDate||'')+' '+(g.UtcTime||'')).trim()+'\nNMEA chars '+(g.CharsProcessed||0)+' sentences '+(g.SentencesWithFix||0)+' bad '+(g.FailedChecksum||0);let a=g.RemoteGps||[],r=a.map(e=>(e.utc?e.utc+' ':'')+(e.call||'?')+' '+(e.position||'')+(e.hasRange?' '+e.distanceMi+' mi '+e.bearingDeg+' deg':'')+' '+(e.source||'')).join('\n');F('gl').textContent='Remote GPS '+(g.RemoteGpsStored||0)+'/'+(g.RemoteGpsCapacity||0)+(r?'\n'+r:'\nnone')}
 async function lg(){let r=await fetch('/api/gps');fg(await r.json());G=1}
 function uh(s){let a=new Uint8Array((s||'').length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(s.substr(i*2,2),16);return a}function hx(a){let h='0123456789ABCDEF',s='';for(let i=0;i<a.length;i++)s+=h[a[i]>>4]+h[a[i]&15];return s}
 const JZ=[0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63],JY=[16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99],JC=[17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99],BDY=[0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0],VDY=[0,1,2,3,4,5,6,7,8,9,10,11],BAY=[0,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125],VAY=[1,2,3,0,4,17,5,18,33,49,65,6,19,81,97,7,34,113,20,50,129,145,161,8,35,66,177,193,21,82,209,240,36,51,98,114,130,9,10,22,23,24,25,26,37,38,39,40,41,42,52,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,225,226,227,228,229,230,231,232,233,234,241,242,243,244,245,246,247,248,249,250],BDC=[0,0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0],VDC=[0,1,2,3,4,5,6,7,8,9,10,11],BAC=[0,0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,119],VAC=[0,1,2,3,17,4,5,33,49,6,18,65,81,7,97,113,19,34,50,129,8,20,66,145,161,177,193,9,35,51,82,240,21,98,114,209,10,22,36,52,225,37,241,23,24,25,26,38,39,40,41,42,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,130,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,226,227,228,229,230,231,232,233,234,242,243,244,245,246,247,248,249,250];
@@ -87,7 +87,7 @@ function jscan(img,q){let z=jq(q),Y=new Array(256),CB=new Array(64),CR=new Array
 let JH={};function jh(q){q=Math.max(1,Math.min(100,parseInt(q||75)));return JH[q]||(JH[q]=jhead(q))}
 async function dt(t){try{let bl=new Blob([jh(RQ),uh(t.hex),new Uint8Array([255,217])],{type:'image/jpeg'}),bm=await createImageBitmap(bl),c=F('prx');c.getContext('2d').drawImage(bm,t.x*16,t.y*16,16,16);if(bm.close)bm.close()}catch(e){}}
 function rq(r){let o=r&7;return o==0?25:(o==1?50:75)}
-function rp(m){let cv=F('prx'),c=cv.getContext('2d'),w=m.width||320,h=m.height||240;if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h;if(!m.enabled){F('pm').textContent='Picture PSRAM unavailable';return}RQ=m.quality||rq(m.record||10);let k=[m.source,m.destination,m.sequence,m.record,w,h].join('|');if(k!=PK){PK=k;PI=0;c.fillStyle='#eee';c.fillRect(0,0,w,h)}let pct=m.tileCount?Math.round(100*(m.receivedTiles||0)/m.tileCount):0;F('pbar').firstChild.style.width=pct+'%';F('pm').textContent='From: '+(m.source||'')+'  To: '+(m.destination||'')+'  '+(m.utc||'')+'\nPicture '+(m.sequence||0)+' record '+(m.record||0)+' '+w+'x'+h+' q'+RQ+' tiles '+(m.receivedTiles||0)+'/'+(m.tileCount||0)+' '+pct+'%\nmessage: '+(m.message||'')+'\ngps: '+(m.gps||'')+(m.metadata?'\nmetadata: '+m.metadata:'')+'\nrx frames '+(m.frameCount||0)+', meta '+(m.metadataCount||0)+', bad '+(m.rejectedCount||0)+', tx '+(m.txTileCount||0)}
+function rp(m){let cv=F('prx'),c=cv.getContext('2d'),w=m.width||320,h=m.height||240;if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h;if(!m.enabled){F('pm').textContent='Picture PSRAM unavailable';return}RQ=m.quality||rq(m.record||10);let k=[m.sequence,m.record,w,h].join('|');if(k!=PK){PK=k;PI=0;c.fillStyle='#eee';c.fillRect(0,0,w,h)}let pct=m.tileCount?Math.round(100*(m.receivedTiles||0)/m.tileCount):0;F('pbar').firstChild.style.width=pct+'%';F('pm').textContent='From: '+(m.source||'')+'  To: '+(m.destination||'')+'  '+(m.utc||'')+'\nPicture '+(m.sequence||0)+' record '+(m.record||0)+' '+w+'x'+h+' q'+RQ+' tiles '+(m.receivedTiles||0)+'/'+(m.tileCount||0)+' '+pct+'%\nmessage: '+(m.message||'')+'\ngps: '+(m.gps||'')+(m.metadata?'\nmetadata: '+m.metadata:'')+'\nrx frames '+(m.frameCount||0)+', meta '+(m.metadataCount||0)+', bad '+(m.rejectedCount||0)+', tx '+(m.txTileCount||0)}
 async function lp(){if(PP)return;PP=1;try{let m=await (await fetch('/api/picture')).json();rp(m);let loops=0;while(m.enabled&&(m.newestTileUpdateId||0)>PI&&loops++<8){let t=await (await fetch('/api/picture/tiles?after='+PI+'&limit='+(m.tileBatchDefaultLimit||16))).json();for(let z of (t.tiles||[]))await dt(z);PI=t.nextAfter||PI;if(!t.hasMore)break}}catch(e){}PP=0}
 function ps(){let s=N('PictureSize').value||'320x240',q=parseInt(N('PictureQuality').value||75),o=q==25?0:(q==50?1:2),r=0,w=320,h=240,ty=15;if(s=='160x120'){w=160;h=128;ty=8;r=o}else if(s=='640x480'){w=640;h=480;ty=30;r=16+o}else{r=8+o}return{s,w,h,tx:w/16,ty,record:r,quality:q}}
 function fit(img){let P=ps(),c=F('ptx'),x=c.getContext('2d');c.width=P.w;c.height=P.h;x.fillStyle='#fff';x.fillRect(0,0,P.w,P.h);let s=Math.min(P.w/img.width,P.h/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(P.w-w)/2,(P.h-h)/2,w,h);TXI=1}
@@ -96,8 +96,9 @@ async function tileScan(sx,sy,q,max){let x=F('ptx').getContext('2d');for(let qq=
 function dm(v,w,n){let a=Math.abs(v),d=Math.floor(a),m=(a-d)*60;return String(d).padStart(w,'0')+m.toFixed(2).padStart(5,'0')+(v>=0?n[0]:n[1])}
 function dprs(g,call){let la=parseFloat(g.GpsLatitude),lo=parseFloat(g.GpsLongitude);if(!g.GpsLocationValid||!isFinite(la)||!isFinite(lo))return'';return(call||'N0CALL')+'>API31,DSTAR*:!'+dm(la,2,'NS')+'/'+dm(lo,3,'EW')+'>/RS-MS1A TX Picture'}
 async function picGps(){if(!N('PictureUseGps').checked)return'';let g=await (await fetch('/api/gps')).json();if(!L)await lc();return dprs(g,N('Callsign').value||'N0CALL')}
-async function postTile(fd){let rs=await fetch('/api/picture/tx',{method:'POST',body:fd}),j={};try{j=await rs.json()}catch(z){}if(!rs.ok)throw Error(j.error||'stage failed');return j}
-async function stx(e){e.preventDefault();let st=F('pts'),bt=F('psb');if(!TXI){st.textContent='choose an image';return}bt.disabled=true;let sent=0;try{let P=ps();if(P.record==null||P.w%16||P.h%16)throw Error('picture size not supported yet');let m=await (await fetch('/api/picture')).json(),max=m.maxTilePayloadBytes||1450,q=P.quality,gps=await picGps(),total=P.tx*P.ty;let cr=await fetch('/api/picture/tx/clear',{method:'POST'});if(!cr.ok)throw Error('radio busy');for(let y=0;y<P.ty;y++)for(let x=0;x<P.tx;x++){st.textContent='staging tile '+(sent+1)+'/'+total;let scan=await tileScan(x*16,y*16,q,max),fd=new URLSearchParams;fd.set('DestinationCallsign',N('PictureDestination').value||'CQCQCQ');fd.set('PictureNumber',N('PictureNumber').value||68);fd.set('Record',P.record);fd.set('X',x);fd.set('Y',y);fd.set('TileHex',hx(scan));fd.set('UseFastData','true');fd.set('StageOnly','true');fd.set('Message',N('PictureMessage').value||'');fd.set('Gps',gps);await postTile(fd);sent++}st.textContent='transmitting '+sent+' tiles';let sr=await fetch('/api/picture/tx/start',{method:'POST'}),sj={};try{sj=await sr.json()}catch(z){}if(!sr.ok)throw Error(sj.error||'start failed');st.textContent='transmitting picture '+(N('PictureNumber').value||68)}catch(ex){st.textContent='stopped: '+ex.message}bt.disabled=false}
+function csn(s,d){s=String(s||d||'').trim().toUpperCase().slice(0,8);return s||d}function bhex(n){return (n&255).toString(16).toUpperCase().padStart(2,'0')}function ebyte(a,b){if(b==0||b==13||b==17||b==19||b==26||b==36||b==44||b==231||b==239||b==253||b==254||b==255)a.push(239,b^128);else a.push(b)}function pctl(src,dst,n){let h=bhex(n),c=88;for(let x of src+dst+h)c=(c+x.charCodeAt(0))&255;return h+bhex(c)}function pfrm(src,dst,n,r,x,y,scan){let pre='$$Pic,'+src+','+dst+','+pctl(src,dst,n),a=[];for(let c of pre)a.push(c.charCodeAt(0)&255);let s=(r+x+y)&255;ebyte(a,r);ebyte(a,x);ebyte(a,y);for(let b of scan){s=(s+b)&255;ebyte(a,b)}ebyte(a,s);a.push(13);return new Uint8Array(a)}
+async function upic(blob,P,gps){let q=new URLSearchParams;q.set('DestinationCallsign',csn(N('PictureDestination').value,'CQCQCQ'));q.set('PictureNumber',N('PictureNumber').value||68);q.set('UseFastData','true');q.set('TileCount',P.tx*P.ty);q.set('Message',N('PictureMessage').value||'');q.set('Gps',gps||'');let fd=new FormData;fd.append('Stream',blob,'picture.bin');let r=await fetch('/api/picture/tx/upload?'+q.toString(),{method:'POST',body:fd}),j={};try{j=await r.json()}catch(z){}if(!r.ok)throw Error(j.error||'upload failed');return j}
+async function stx(e){e.preventDefault();let st=F('pts'),bt=F('psb');if(!TXI){st.textContent='choose an image';return}bt.disabled=true;try{if(!L)await lc();let P=ps();if(P.record==null||P.w%16||P.h%16)throw Error('picture size not supported yet');let m=await (await fetch('/api/picture')).json(),max=m.maxTilePayloadBytes||1450,cap=m.txStreamCapacityBytes||1048576,q=P.quality,gps=await picGps(),total=P.tx*P.ty,src=csn(N('Callsign').value,'N0CALL'),dst=csn(N('PictureDestination').value,'CQCQCQ'),num=parseInt(N('PictureNumber').value||68)&255,chunks=[],bytes=0,sent=0;for(let y=0;y<P.ty;y++)for(let x=0;x<P.tx;x++){st.textContent='encoding tile '+(sent+1)+'/'+total;let scan=await tileScan(x*16,y*16,q,max),fr=pfrm(src,dst,num,P.record,x,y,scan);bytes+=fr.length;if(bytes>cap)throw Error('picture too large for PSRAM stream');chunks.push(fr);sent++}st.textContent='uploading '+Math.round(bytes/1024)+' KB';await upic(new Blob(chunks,{type:'application/octet-stream'}),P,gps);st.textContent='transmitting '+sent+' tiles';let sr=await fetch('/api/picture/tx/start',{method:'POST'}),sj={};try{sj=await sr.json()}catch(z){}if(!sr.ok)throw Error(sj.error||'start failed');st.textContent='transmitting picture '+(N('PictureNumber').value||68)}catch(ex){st.textContent='stopped: '+ex.message}bt.disabled=false}
 F('pf').onsubmit=stx;N('PictureSize').onchange=()=>{if(TXIMG)fit(TXIMG)};
 function cu(){return '/api/chat?after='+MI}function mt(e){let t=e.t?e.t+' - ':'';let s=e.status&&e.status!='queued'?' '+e.status:'';return t+(e.dir=='tx'?'To: ':'From: ')+(e.call||'')+s}
 function rc(m){if((m.NewestChatId||0)<MI){MI=0;B=[];return}let b=F('cl'),stick=b.scrollHeight-b.scrollTop-b.clientHeight<28,a=m.LastAppReceivedMillis?Math.max(0,Math.round(((m.NowMillis||0)-m.LastAppReceivedMillis)/1000))+'s ago':'none',rows=m.entries||[];if((m.AfterId||0)==0)B=[];rows.forEach(e=>{if(e.id>MI)MI=e.id;B.push(e)});let max=m.ChatCapacity||256;if(B.length>max)B=B.slice(B.length-max);b.innerHTML=B.length?B.map(e=>'<div class="b '+(e.dir=='tx'?'txm':'rxm')+'"><div class=meta>'+E(mt(e))+'</div><div>'+E(e.text||'')+'</div></div>').join(''):'<div class=empty>No messages</div>';if(stick)b.scrollTop=b.scrollHeight;let raw=m.AppDataRxLastRaw?('\nlast raw '+(m.AppDataRxLastKind||'?')+': '+m.AppDataRxLastRaw):'';F('rt').textContent='RX '+(m.RXFrequency||'?')+' / TX '+(m.TXFrequency||'?')+' MHz '+(m.Duplex?'duplex':'simplex')+', max '+(m.MaxChars||128)+' chars\nlast text '+a+', msg '+(m.AppReceivedCount||0)+', raw '+(m.AppDataRxLineCount||0)+', other '+(m.AppDataRxNonTextLineCount||0)+', bad '+(m.AppDataRxRejectedLineCount||0)+', ignored '+(m.AppDataRxIgnoredLineCount||0)+', pending '+(m.AppDataRxPendingLen||0)+raw;if(!T)v('DestinationCallsign',m.DestinationCallsign||'CQCQCQ');cc()}
@@ -136,7 +137,9 @@ static constexpr uint16_t PICTURE_TX_JPEG_MAX_BYTES{1450};
 static constexpr uint8_t PICTURE_TILE_RESPONSE_DEFAULT_LIMIT{16};
 static constexpr uint8_t PICTURE_TILE_RESPONSE_MAX_LIMIT{24};
 static constexpr uint16_t PICTURE_RX_LINE_IDLE_TIMEOUT_MS{5000};
-static constexpr size_t PICTURE_TX_STREAM_BUFFER_SIZE{262144};
+static constexpr size_t PICTURE_TX_STREAM_BUFFER_SIZE{1048576};
+static constexpr uint16_t REMOTE_GPS_LOG_PSRAM_COUNT{128};
+static constexpr uint8_t REMOTE_GPS_LOG_FALLBACK_COUNT{8};
 // Conservative firmware lockout: do not use the T-Beam as a recovery charger
 // for a deeply discharged LiPo/Li-ion cell.
 static constexpr uint16_t LIPO_CHARGE_MIN_MV{3000};
@@ -177,6 +180,18 @@ struct PictureStore
     char lastError[40]{0};
 };
 
+struct RemoteGpsLogEntry
+{
+    uint32_t id{0};
+    uint32_t receivedMillis{0};
+    double latitude{0.0};
+    double longitude{0.0};
+    char utc[10]{0};
+    char callsign[14]{0};
+    char source[14]{0};
+    char position[24]{0};
+};
+
 char m_rsMs1aRxRaw[RSMS1A_RX_TEXT_BUFFER_SIZE]{0};
 char m_rsMs1aRxText[RSMS1A_RX_TEXT_BUFFER_SIZE]{0};
 char m_rsMs1aRxLineFallback[RSMS1A_RX_LINE_FALLBACK_SIZE]{0};
@@ -197,6 +212,8 @@ PictureStore m_pictureRx{};
 char m_pictureRxPendingMessage[82]{0};
 uint8_t m_pictureRxPendingMessageNumber{0};
 bool m_pictureRxPendingMessageValid{false};
+char m_pictureRxPendingGps[70]{0};
+uint32_t m_pictureRxPendingGpsMillis{0};
 char m_pictureTxMessage[82]{0};
 char m_pictureTxGps[96]{0};
 uint32_t m_pictureTxTileCount{0};
@@ -212,6 +229,18 @@ bool m_pictureTxStreamActive{false};
 bool m_pictureTxStreamFast{true};
 bool m_pictureTxStreamTailQueued{false};
 char m_pictureTxStreamError[40]{0};
+RemoteGpsLogEntry m_remoteGpsFallback[REMOTE_GPS_LOG_FALLBACK_COUNT]{};
+RemoteGpsLogEntry* m_remoteGpsLog{m_remoteGpsFallback};
+uint16_t m_remoteGpsCapacity{REMOTE_GPS_LOG_FALLBACK_COUNT};
+uint16_t m_remoteGpsSize{0};
+uint16_t m_remoteGpsNext{0};
+uint32_t m_remoteGpsNewestId{0};
+bool m_remoteGpsInPsram{false};
+bool m_pictureTxUploadOk{false};
+bool m_pictureTxUploadActive{false};
+uint32_t m_pictureTxUploadBytes{0};
+uint16_t m_pictureTxUploadTileCount{0};
+char m_pictureTxUploadError[40]{0};
 char m_appDataRxLastEscapedFallback[RSMS1A_DEBUG_ESCAPED_FALLBACK_SIZE]{0};
 char m_appDataRxLastHexFallback[RSMS1A_DEBUG_HEX_FALLBACK_SIZE]{0};
 char m_appDataRxLastKind[18]{0};
@@ -846,6 +875,237 @@ String gpsUtcTimestamp()
     return String(timestamp);
 }
 
+double degToRad(double degrees)
+{
+    return degrees * PI / 180.0;
+}
+
+double radToDeg(double radians)
+{
+    return radians * 180.0 / PI;
+}
+
+double distanceKmBetween(double lat1, double lon1, double lat2, double lon2)
+{
+    double dLat = degToRad(lat2 - lat1);
+    double dLon = degToRad(lon2 - lon1);
+    double rLat1 = degToRad(lat1);
+    double rLat2 = degToRad(lat2);
+    double a = sin(dLat / 2.0) * sin(dLat / 2.0) +
+               cos(rLat1) * cos(rLat2) * sin(dLon / 2.0) * sin(dLon / 2.0);
+    double c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a));
+    return 6371.0 * c;
+}
+
+double bearingDegBetween(double lat1, double lon1, double lat2, double lon2)
+{
+    double rLat1 = degToRad(lat1);
+    double rLat2 = degToRad(lat2);
+    double dLon = degToRad(lon2 - lon1);
+    double y = sin(dLon) * cos(rLat2);
+    double x = cos(rLat1) * sin(rLat2) -
+               sin(rLat1) * cos(rLat2) * cos(dLon);
+    double bearing = fmod(radToDeg(atan2(y, x)) + 360.0, 360.0);
+    return bearing < 0.0 ? bearing + 360.0 : bearing;
+}
+
+bool decodeBcdByte(uint8_t value, uint8_t& decoded)
+{
+    uint8_t high = value >> 4;
+    uint8_t low = value & 0x0F;
+    if(high > 9 || low > 9)
+    {
+        return false;
+    }
+    decoded = high * 10 + low;
+    return true;
+}
+
+String formatDprsPosition(double lat, double lon)
+{
+    double absLat = fabs(lat);
+    double absLon = fabs(lon);
+    int latDeg = static_cast<int>(absLat);
+    int lonDeg = static_cast<int>(absLon);
+    double latMin = (absLat - latDeg) * 60.0;
+    double lonMin = (absLon - lonDeg) * 60.0;
+    char buffer[24];
+    snprintf(buffer, sizeof(buffer), "%02d%05.2f%c/%03d%05.2f%c",
+             latDeg, latMin, lat >= 0.0 ? 'N' : 'S',
+             lonDeg, lonMin, lon >= 0.0 ? 'E' : 'W');
+    return String(buffer);
+}
+
+bool parseDprsCoordinateFields(const String& latField, const String& lonField,
+                               double& latitude, double& longitude)
+{
+    if(latField.length() < 8 || lonField.length() < 9)
+    {
+        return false;
+    }
+    char latHem = latField[7];
+    char lonHem = lonField[8];
+    if((latHem != 'N' && latHem != 'S') || (lonHem != 'E' && lonHem != 'W'))
+    {
+        return false;
+    }
+    double latDeg = latField.substring(0, 2).toFloat();
+    double latMin = latField.substring(2, 7).toFloat();
+    double lonDeg = lonField.substring(0, 3).toFloat();
+    double lonMin = lonField.substring(3, 8).toFloat();
+    if(latDeg > 90.0 || lonDeg > 180.0 || latMin >= 60.0 || lonMin >= 60.0)
+    {
+        return false;
+    }
+    latitude = latDeg + latMin / 60.0;
+    longitude = lonDeg + lonMin / 60.0;
+    if(latHem == 'S')
+    {
+        latitude = -latitude;
+    }
+    if(lonHem == 'W')
+    {
+        longitude = -longitude;
+    }
+    return true;
+}
+
+bool parseDprsAppData(const String& raw, String& callsign, double& latitude, double& longitude)
+{
+    int comma = raw.indexOf(',');
+    String body = comma >= 0 ? raw.substring(comma + 1) : raw;
+    body.trim();
+    int sourceEnd = body.indexOf('>');
+    if(sourceEnd <= 0)
+    {
+        return false;
+    }
+    callsign = body.substring(0, sourceEnd);
+    callsign.trim();
+    callsign.toUpperCase();
+
+    int positionStart = body.indexOf('!');
+    if(positionStart < 0)
+    {
+        positionStart = body.indexOf('=');
+    }
+    if(positionStart < 0 || positionStart + 19 > body.length())
+    {
+        return false;
+    }
+
+    String latField = body.substring(positionStart + 1, positionStart + 9);
+    String lonField = body.substring(positionStart + 10, positionStart + 19);
+    return parseDprsCoordinateFields(latField, lonField, latitude, longitude);
+}
+
+bool parsePictureGpsMetadata(const uint8_t* payload, size_t payloadLength,
+                             double& latitude, double& longitude, String& formatted)
+{
+    if(payload == nullptr || payloadLength < 13 || payload[0] != rsms1::PICTURE_RECORD_METADATA)
+    {
+        return false;
+    }
+
+    uint8_t latDeg{0};
+    uint8_t latMinWhole{0};
+    uint8_t latMinHundredths{0};
+    uint8_t lonHundreds{0};
+    uint8_t lonDegRemainder{0};
+    uint8_t lonMinWhole{0};
+    uint8_t lonMinHundredths{0};
+    if(!decodeBcdByte(payload[1], latDeg) ||
+       !decodeBcdByte(payload[2], latMinWhole) ||
+       !decodeBcdByte(payload[3], latMinHundredths) ||
+       !decodeBcdByte(payload[6], lonHundreds) ||
+       !decodeBcdByte(payload[7], lonDegRemainder) ||
+       !decodeBcdByte(payload[8], lonMinWhole) ||
+       !decodeBcdByte(payload[9], lonMinHundredths))
+    {
+        return false;
+    }
+
+    double latMinutes = latMinWhole + latMinHundredths / 100.0;
+    double lonMinutes = lonMinWhole + lonMinHundredths / 100.0;
+    uint16_t lonDeg = lonHundreds * 100 + lonDegRemainder;
+    if(latDeg > 90 || lonDeg > 180 || latMinutes >= 60.0 || lonMinutes >= 60.0)
+    {
+        return false;
+    }
+
+    latitude = latDeg + latMinutes / 60.0;
+    longitude = lonDeg + lonMinutes / 60.0;
+    if(payload[5] == 0)
+    {
+        latitude = -latitude;
+    }
+    if(payload[11] == 0)
+    {
+        longitude = -longitude;
+    }
+
+    String dprs = formatDprsPosition(latitude, longitude);
+    char buffer[70];
+    snprintf(buffer, sizeof(buffer), "%.6f, %.6f (%s)",
+             latitude, longitude, dprs.c_str());
+    formatted = String(buffer);
+    return true;
+}
+
+void appendRemoteGpsEntry(const String& callsign, double latitude, double longitude, const char* source)
+{
+    if(m_remoteGpsLog == nullptr || m_remoteGpsCapacity == 0)
+    {
+        return;
+    }
+
+    RemoteGpsLogEntry& entry = m_remoteGpsLog[m_remoteGpsNext];
+    entry.id = ++m_remoteGpsNewestId;
+    entry.receivedMillis = millis();
+    entry.latitude = latitude;
+    entry.longitude = longitude;
+    copyStringToBuffer(entry.utc, sizeof(entry.utc), gpsUtcTimestamp());
+    copyStringToBuffer(entry.callsign, sizeof(entry.callsign), callsign.substring(0, sizeof(entry.callsign) - 1));
+    copyStringToBuffer(entry.source, sizeof(entry.source), String(source == nullptr ? "" : source));
+    copyStringToBuffer(entry.position, sizeof(entry.position), formatDprsPosition(latitude, longitude));
+
+    m_remoteGpsNext = (m_remoteGpsNext + 1) % m_remoteGpsCapacity;
+    if(m_remoteGpsSize < m_remoteGpsCapacity)
+    {
+        m_remoteGpsSize++;
+    }
+}
+
+bool handleDprsAppData(const String& raw)
+{
+    String callsign;
+    double latitude{0.0};
+    double longitude{0.0};
+    if(!parseDprsAppData(raw, callsign, latitude, longitude))
+    {
+        return false;
+    }
+    appendRemoteGpsEntry(callsign, latitude, longitude, "dprs");
+    char formatted[70];
+    snprintf(formatted, sizeof(formatted), "%.6f, %.6f (%s)",
+             latitude, longitude, formatDprsPosition(latitude, longitude).c_str());
+    if(raw.indexOf("RS-MS1") >= 0 && raw.indexOf("Picture") >= 0)
+    {
+        if(m_pictureRx.available && millis() - m_pictureRx.lastMillis < 60000UL)
+        {
+            copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), String(formatted));
+        }
+        else
+        {
+            copyStringToBuffer(m_pictureRxPendingGps, sizeof(m_pictureRxPendingGps), String(formatted));
+            m_pictureRxPendingGpsMillis = millis();
+        }
+    }
+    Serial.printf("[gps-rx] source=%s lat=%.6f lon=%.6f\n",
+                  callsign.c_str(), latitude, longitude);
+    return true;
+}
+
 void appendRsMs1aChatEntry(const char* direction, const String& callsign, const String& text, const char* status)
 {
     m_rsMs1aChatLog.append(direction, callsign, text, status, gpsUtcTimestamp(), millis());
@@ -990,6 +1250,16 @@ void clearPictureTiles()
 
 void resetPictureRxFor(const rsms1::PictureTileFrame& frame, const rsms1::PictureGeometry& geometry)
 {
+    bool preserveSamePictureSidebands = m_pictureRx.available && m_pictureRx.sequence == frame.sequence;
+    char priorMessage[sizeof(m_pictureRx.message)];
+    char priorGps[sizeof(m_pictureRx.gps)];
+    char priorMetadata[sizeof(m_pictureRx.metadata)];
+    if(preserveSamePictureSidebands)
+    {
+        memcpy(priorMessage, m_pictureRx.message, sizeof(priorMessage));
+        memcpy(priorGps, m_pictureRx.gps, sizeof(priorGps));
+        memcpy(priorMetadata, m_pictureRx.metadata, sizeof(priorMetadata));
+    }
     clearPictureTiles();
     m_pictureRx.available = true;
     m_pictureRx.sequence = frame.sequence;
@@ -1015,13 +1285,43 @@ void resetPictureRxFor(const rsms1::PictureTileFrame& frame, const rsms1::Pictur
         m_pictureRxPendingMessageValid = false;
         m_pictureRxPendingMessage[0] = '\0';
     }
+    else if(preserveSamePictureSidebands)
+    {
+        memcpy(m_pictureRx.message, priorMessage, sizeof(m_pictureRx.message));
+    }
     else
     {
         m_pictureRx.message[0] = '\0';
     }
-    m_pictureRx.gps[0] = '\0';
-    m_pictureRx.metadata[0] = '\0';
+    if(preserveSamePictureSidebands)
+    {
+        memcpy(m_pictureRx.gps, priorGps, sizeof(m_pictureRx.gps));
+        memcpy(m_pictureRx.metadata, priorMetadata, sizeof(m_pictureRx.metadata));
+    }
+    else if(m_pictureRxPendingGps[0] != '\0' &&
+            millis() - m_pictureRxPendingGpsMillis < 60000UL)
+    {
+        copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), String(m_pictureRxPendingGps));
+        m_pictureRxPendingGps[0] = '\0';
+        m_pictureRxPendingGpsMillis = 0;
+        m_pictureRx.metadata[0] = '\0';
+    }
+    else
+    {
+        m_pictureRx.gps[0] = '\0';
+        m_pictureRx.metadata[0] = '\0';
+    }
     m_pictureRx.lastError[0] = '\0';
+}
+
+void resetPictureRxForRaw(const rsms1::PictureRawFrame& frame, const rsms1::PictureGeometry& geometry)
+{
+    rsms1::PictureTileFrame tileFrame;
+    tileFrame.source = frame.source;
+    tileFrame.destination = frame.destination;
+    tileFrame.sequence = frame.sequence;
+    tileFrame.record = frame.record;
+    resetPictureRxFor(tileFrame, geometry);
 }
 
 bool pictureFrameStartsNewImage(const rsms1::PictureTileFrame& frame, const rsms1::PictureGeometry& geometry)
@@ -1031,11 +1331,7 @@ bool pictureFrameStartsNewImage(const rsms1::PictureTileFrame& frame, const rsms
         return true;
     }
     return m_pictureRx.sequence != frame.sequence ||
-           m_pictureRx.record != frame.record ||
-           m_pictureRx.tilesX != geometry.tilesX ||
-           m_pictureRx.tilesY != geometry.tilesY ||
-           strncmp(m_pictureRx.source, frame.source.c_str(), sizeof(m_pictureRx.source)) != 0 ||
-           strncmp(m_pictureRx.destination, frame.destination.c_str(), sizeof(m_pictureRx.destination)) != 0;
+           m_pictureRx.tileCount == 0;
 }
 
 bool storePictureTile(const rsms1::PictureTileFrame& frame, String& error)
@@ -1060,6 +1356,13 @@ bool storePictureTile(const rsms1::PictureTileFrame& frame, String& error)
     if(pictureFrameStartsNewImage(frame, geometry))
     {
         resetPictureRxFor(frame, geometry);
+    }
+    else if(m_pictureRx.record != frame.record ||
+            m_pictureRx.tilesX != geometry.tilesX ||
+            m_pictureRx.tilesY != geometry.tilesY)
+    {
+        error = "picture-sequence-record-mismatch";
+        return false;
     }
 
     uint16_t tileIndex = frame.y * m_pictureRx.tilesX + frame.x;
@@ -1099,10 +1402,9 @@ bool storePictureMetadata(const rsms1::PictureRawFrame& frame)
         return false;
     }
 
-    if(!m_pictureRx.available || m_pictureRx.sequence != frame.sequence ||
-       strncmp(m_pictureRx.source, frame.source.c_str(), sizeof(m_pictureRx.source)) != 0 ||
-       strncmp(m_pictureRx.destination, frame.destination.c_str(), sizeof(m_pictureRx.destination)) != 0)
+    if(!m_pictureRx.available || m_pictureRx.sequence != frame.sequence)
     {
+        clearPictureTiles();
         m_pictureRx.available = true;
         m_pictureRx.sequence = frame.sequence;
         m_pictureRx.record = frame.record;
@@ -1113,12 +1415,35 @@ bool storePictureMetadata(const rsms1::PictureRawFrame& frame)
         m_pictureRx.tileCount = 0;
         m_pictureRx.receivedTiles = 0;
         m_pictureRx.newestTileUpdateId = 0;
+        m_pictureRx.frameCount = 0;
+        m_pictureRx.metadataCount = 0;
+        m_pictureRx.controlMismatchCount = 0;
         m_pictureRx.firstMillis = millis();
         copyStringToBuffer(m_pictureRx.source, sizeof(m_pictureRx.source), frame.source);
         copyStringToBuffer(m_pictureRx.destination, sizeof(m_pictureRx.destination), frame.destination);
         copyStringToBuffer(m_pictureRx.utc, sizeof(m_pictureRx.utc), gpsUtcTimestamp());
-        m_pictureRx.message[0] = '\0';
-        m_pictureRx.gps[0] = '\0';
+        if(m_pictureRxPendingMessageValid && m_pictureRxPendingMessageNumber == frame.sequence)
+        {
+            copyStringToBuffer(m_pictureRx.message, sizeof(m_pictureRx.message), String(m_pictureRxPendingMessage));
+            m_pictureRxPendingMessageValid = false;
+            m_pictureRxPendingMessage[0] = '\0';
+        }
+        else
+        {
+            m_pictureRx.message[0] = '\0';
+        }
+        if(m_pictureRxPendingGps[0] != '\0' &&
+           millis() - m_pictureRxPendingGpsMillis < 60000UL)
+        {
+            copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), String(m_pictureRxPendingGps));
+            m_pictureRxPendingGps[0] = '\0';
+            m_pictureRxPendingGpsMillis = 0;
+        }
+        else
+        {
+            m_pictureRx.gps[0] = '\0';
+        }
+        m_pictureRx.lastError[0] = '\0';
     }
 
     m_pictureRx.metadataCount++;
@@ -1146,6 +1471,16 @@ bool storePictureMetadata(const rsms1::PictureRawFrame& frame)
         metadata[pos] = '\0';
     }
     copyStringToBuffer(m_pictureRx.metadata, sizeof(m_pictureRx.metadata), String(metadata));
+
+    double latitude{0.0};
+    double longitude{0.0};
+    String formattedGps;
+    if(parsePictureGpsMetadata(frame.payload, frame.payloadLength,
+                               latitude, longitude, formattedGps))
+    {
+        copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), formattedGps);
+        appendRemoteGpsEntry(frame.source, latitude, longitude, "picture");
+    }
     return true;
 }
 
@@ -1180,6 +1515,15 @@ void handlePictureRxFrame(const char* raw, uint16_t length)
                           static_cast<unsigned>(rawFrame.payloadLength),
                           static_cast<unsigned long>(m_pictureRx.metadataCount));
             return;
+        }
+        if(rawFrame.isPicture && rawFrame.validPayloadChecksum)
+        {
+            rsms1::PictureGeometry rawGeometry;
+            if(rsms1::pictureGeometryForRecord(rawFrame.record, rawGeometry) &&
+               (!m_pictureRx.available || m_pictureRx.sequence != rawFrame.sequence))
+            {
+                resetPictureRxForRaw(rawFrame, rawGeometry);
+            }
         }
         m_pictureRx.rejectedCount++;
         copyStringToBuffer(m_appDataRxLastKind, sizeof(m_appDataRxLastKind), "bad-picture");
@@ -1250,6 +1594,7 @@ void finalizeRsMs1aRxLine()
             {
                 reason = "dprs";
                 nonTextAppData = true;
+                handleDprsAppData(raw);
             }
             else if(raw.startsWith("$$Pic,"))
             {
@@ -2756,6 +3101,20 @@ void setupMemoryBuffers()
             m_rsMs1aChatLog.begin(psramHistory, RSMS1A_CHAT_HISTORY_PSRAM_COUNT, true);
         }
 
+        RemoteGpsLogEntry* psramGpsLog = static_cast<RemoteGpsLogEntry*>(
+            heap_caps_calloc(REMOTE_GPS_LOG_PSRAM_COUNT,
+                             sizeof(RemoteGpsLogEntry),
+                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if(psramGpsLog != nullptr)
+        {
+            m_remoteGpsLog = psramGpsLog;
+            m_remoteGpsCapacity = REMOTE_GPS_LOG_PSRAM_COUNT;
+            m_remoteGpsSize = 0;
+            m_remoteGpsNext = 0;
+            m_remoteGpsNewestId = 0;
+            m_remoteGpsInPsram = true;
+        }
+
         char* psramRxLine = static_cast<char*>(
             heap_caps_malloc(RSMS1A_RX_LINE_PSRAM_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if(psramRxLine != nullptr)
@@ -2823,9 +3182,11 @@ void setupMemoryBuffers()
                   ESP.getFreeSketchSpace(),
                   ESP.getPsramSize(),
                   ESP.getFreePsram());
-    Serial.printf("[memory] chat capacity=%u (%s) web response=%u (%s)\n",
+    Serial.printf("[memory] chat capacity=%u (%s) gpsLog=%u (%s) web response=%u (%s)\n",
                   m_rsMs1aChatLog.capacity(),
                   m_rsMs1aChatLog.inPsram() ? "psram" : "internal",
+                  m_remoteGpsCapacity,
+                  m_remoteGpsInPsram ? "psram" : "internal",
                   static_cast<unsigned>(webResponse.capacity()),
                   webResponseInPsram ? "psram" : "internal");
     Serial.printf("[memory] app line=%u (%s) picture=%s tileSlot=%u maxTiles=%u\n",
@@ -2974,6 +3335,10 @@ String gpsDateUtc()
 
 void writeGpsJson(int code = 200, const String& error = "")
 {
+    bool localValid = hasUsableLocation();
+    double localLat = localValid ? activeLatitude() : 0.0;
+    double localLon = localValid ? activeLongitude() : 0.0;
+
     webResponse.reset();
     webResponse.print('{');
     if(!error.isEmpty())
@@ -3002,7 +3367,42 @@ void writeGpsJson(int code = 200, const String& error = "")
     printJsonStringField(webResponse, "ActiveLocationSource", activeLocationSource());
     webResponse.printf("\"ActiveLatitude\":\"%.6f\",", hasUsableLocation() ? activeLatitude() : 0.0);
     webResponse.printf("\"ActiveLongitude\":\"%.6f\",", hasUsableLocation() ? activeLongitude() : 0.0);
-    printJsonNumberField(webResponse, "ActiveAltitudeFeet", hasUsableLocation() ? activeAltitudeFeet() : 0, false);
+    printJsonNumberField(webResponse, "ActiveAltitudeFeet", hasUsableLocation() ? activeAltitudeFeet() : 0);
+    printJsonNumberField(webResponse, "RemoteGpsCapacity", m_remoteGpsCapacity);
+    printJsonNumberField(webResponse, "RemoteGpsStored", m_remoteGpsSize);
+    printJsonBoolField(webResponse, "RemoteGpsInPsram", m_remoteGpsInPsram);
+    webResponse.printf("\"RemoteGpsNewestId\":%lu,", static_cast<unsigned long>(m_remoteGpsNewestId));
+    webResponse.print("\"RemoteGps\":[");
+    for(uint16_t offset = 0; offset < m_remoteGpsSize; offset++)
+    {
+        uint16_t index = (m_remoteGpsNext + m_remoteGpsCapacity - 1 - offset) % m_remoteGpsCapacity;
+        const RemoteGpsLogEntry& entry = m_remoteGpsLog[index];
+        if(offset > 0)
+        {
+            webResponse.print(',');
+        }
+        double distanceKm = localValid ?
+                            distanceKmBetween(localLat, localLon, entry.latitude, entry.longitude) :
+                            0.0;
+        double bearingDeg = localValid ?
+                            bearingDegBetween(localLat, localLon, entry.latitude, entry.longitude) :
+                            0.0;
+        webResponse.print('{');
+        webResponse.printf("\"id\":%lu,", static_cast<unsigned long>(entry.id));
+        printJsonCStringField(webResponse, "utc", entry.utc);
+        printJsonCStringField(webResponse, "call", entry.callsign);
+        printJsonCStringField(webResponse, "source", entry.source);
+        printJsonCStringField(webResponse, "position", entry.position);
+        webResponse.printf("\"lat\":\"%.6f\",", entry.latitude);
+        webResponse.printf("\"lon\":\"%.6f\",", entry.longitude);
+        webResponse.printf("\"ageSec\":%lu,", static_cast<unsigned long>((millis() - entry.receivedMillis) / 1000));
+        printJsonBoolField(webResponse, "hasRange", localValid);
+        webResponse.printf("\"distanceKm\":\"%.2f\",", distanceKm);
+        webResponse.printf("\"distanceMi\":\"%.2f\",", distanceKm * 0.621371);
+        webResponse.printf("\"bearingDeg\":\"%.0f\"", bearingDeg);
+        webResponse.print('}');
+    }
+    webResponse.print(']');
     webResponse.print('}');
     sendBufferedResponse(code, "application/json");
 }
@@ -3257,6 +3657,11 @@ void writePictureJson(bool queued = false, bool includeQueued = false, int code 
     printJsonBoolField(webResponse, "txStreamFast", m_pictureTxStreamFast);
     printJsonBoolField(webResponse, "txStreamTailQueued", m_pictureTxStreamTailQueued);
     printJsonCStringField(webResponse, "txStreamError", m_pictureTxStreamError);
+    printJsonBoolField(webResponse, "txUploadOk", m_pictureTxUploadOk);
+    printJsonBoolField(webResponse, "txUploadActive", m_pictureTxUploadActive);
+    webResponse.printf("\"txUploadBytes\":%lu,", static_cast<unsigned long>(m_pictureTxUploadBytes));
+    printJsonNumberField(webResponse, "txUploadTileCount", m_pictureTxUploadTileCount);
+    printJsonCStringField(webResponse, "txUploadError", m_pictureTxUploadError);
     printJsonNumberField(webResponse, "payloadBytes", payloadBytes);
     printJsonNumberField(webResponse, "jpegBytes", static_cast<long>(jpegBytes));
     printJsonNumberField(webResponse, "maxTilePayloadBytes", PICTURE_TX_JPEG_MAX_BYTES);
@@ -3458,6 +3863,163 @@ void handleApiPictureTxStart()
         m_pictureTxRejectedCount++;
     }
     writePictureJson(started, true, started ? 200 : 409, error);
+}
+
+void failPictureTxUpload(const String& error)
+{
+    m_pictureTxUploadOk = false;
+    copyStringToBuffer(m_pictureTxUploadError, sizeof(m_pictureTxUploadError), error);
+    resetPictureTxStreamState();
+    setPictureTxStreamError(error);
+}
+
+void beginPictureTxUpload()
+{
+    m_pictureTxUploadOk = false;
+    m_pictureTxUploadActive = true;
+    m_pictureTxUploadBytes = 0;
+    m_pictureTxUploadTileCount = 0;
+    m_pictureTxUploadError[0] = '\0';
+
+    if(isPTTPressed || m_isRxOrTxActive || m_pictureTxStreamActive)
+    {
+        failPictureTxUpload("radio-busy");
+        return;
+    }
+    if(m_pictureTxStreamBuffer == nullptr)
+    {
+        failPictureTxUpload("picture-stream-psram-missing");
+        return;
+    }
+
+    resetPictureTxStreamState();
+
+    String destination = server.hasArg("DestinationCallsign") ? server.arg("DestinationCallsign") : config.companion;
+    destination.trim();
+    destination.toUpperCase();
+    if(destination.isEmpty())
+    {
+        destination = "CQCQCQ";
+    }
+    destination = destination.substring(0, 8);
+    applyConfigValue("Companion", destination, config);
+
+    uint8_t sequence = parseByteArg("PictureNumber", 0x44);
+    bool useFastData = server.hasArg("UseFastData") ?
+                       parseBoolValue(server.arg("UseFastData"), true) :
+                       true;
+    uint16_t tileCount = server.hasArg("TileCount") ?
+                         static_cast<uint16_t>(constrain(server.arg("TileCount").toInt(), 0, PICTURE_MAX_TILES)) :
+                         0;
+
+    if(server.hasArg("Message"))
+    {
+        String message = server.arg("Message");
+        message.replace("\r", " ");
+        message.replace("\n", " ");
+        message.trim();
+        copyStringToBuffer(m_pictureTxMessage, sizeof(m_pictureTxMessage),
+                           message.substring(0, sizeof(m_pictureTxMessage) - 1));
+    }
+    else
+    {
+        m_pictureTxMessage[0] = '\0';
+    }
+    if(server.hasArg("Gps"))
+    {
+        String gpsText = server.arg("Gps");
+        gpsText.replace("\r", " ");
+        gpsText.replace("\n", " ");
+        gpsText.trim();
+        copyStringToBuffer(m_pictureTxGps, sizeof(m_pictureTxGps),
+                           gpsText.substring(0, sizeof(m_pictureTxGps) - 1));
+    }
+    else
+    {
+        m_pictureTxGps[0] = '\0';
+    }
+
+    String destinationPayload = rsms1::payloadCallsign(destination, "");
+    copyStringToBuffer(m_appDataTxPayloadTo, sizeof(m_appDataTxPayloadTo), destinationPayload);
+    copyStringToBuffer(m_appDataTxPayloadToMode, sizeof(m_appDataTxPayloadToMode), "picture-upload");
+    m_pictureTxStreamFast = useFastData;
+    m_pictureTxStreamSequence = sequence;
+    m_pictureTxStreamTileCount = tileCount;
+    m_pictureTxUploadTileCount = tileCount;
+    m_appDataTxFast = useFastData;
+    m_pictureTxUploadOk = true;
+}
+
+void finishPictureTxUpload()
+{
+    if(m_pictureTxUploadOk && m_pictureTxStreamLength == 0)
+    {
+        failPictureTxUpload("picture-upload-empty");
+    }
+    if(m_pictureTxUploadOk)
+    {
+        m_pictureTxUploadBytes = m_pictureTxStreamLength;
+        m_appDataTxLen = static_cast<uint16_t>(m_pictureTxStreamLength > 65535UL ? 65535UL : m_pictureTxStreamLength);
+        uint16_t debugLength = static_cast<uint16_t>(m_pictureTxStreamLength > 1024UL ? 1024UL : m_pictureTxStreamLength);
+        bytesToEscapedBuffer(m_appDataTxEscaped, m_appDataTxEscapedSize,
+                             m_pictureTxStreamBuffer, debugLength);
+        bytesToHexBuffer(m_appDataTxHex, m_appDataTxHexSize,
+                         m_pictureTxStreamBuffer, debugLength);
+        m_pictureTxTileCount += m_pictureTxUploadTileCount;
+        m_pictureTxLastMillis = millis();
+        Serial.printf("[picture-tx-upload] staged bytes=%lu tiles=%u fast=%s\n",
+                      static_cast<unsigned long>(m_pictureTxStreamLength),
+                      m_pictureTxStreamTileCount,
+                      m_pictureTxStreamFast ? "true" : "false");
+    }
+    m_pictureTxUploadActive = false;
+}
+
+void handleApiPictureTxUploadBody()
+{
+    HTTPUpload& upload = server.upload();
+    if(upload.status == UPLOAD_FILE_START)
+    {
+        beginPictureTxUpload();
+        return;
+    }
+    if(upload.status == UPLOAD_FILE_WRITE)
+    {
+        if(!m_pictureTxUploadOk)
+        {
+            return;
+        }
+        if(m_pictureTxStreamLength + upload.currentSize > PICTURE_TX_STREAM_BUFFER_SIZE)
+        {
+            failPictureTxUpload("picture-stream-full");
+            return;
+        }
+        String error;
+        if(!appendPictureTxStreamFrame(upload.buf, static_cast<uint16_t>(upload.currentSize), error))
+        {
+            failPictureTxUpload(error);
+            return;
+        }
+        m_pictureTxUploadBytes = m_pictureTxStreamLength;
+        return;
+    }
+    if(upload.status == UPLOAD_FILE_END)
+    {
+        finishPictureTxUpload();
+        return;
+    }
+    if(upload.status == UPLOAD_FILE_ABORTED)
+    {
+        failPictureTxUpload("picture-upload-aborted");
+        m_pictureTxUploadActive = false;
+    }
+}
+
+void handleApiPictureTxUploadComplete()
+{
+    String error = m_pictureTxUploadOk ? "" :
+                   String(m_pictureTxUploadError[0] == '\0' ? "picture-upload-failed" : m_pictureTxUploadError);
+    writePictureJson(m_pictureTxUploadOk, true, m_pictureTxUploadOk ? 200 : 409, error);
 }
 
 void handleApiMessagePost(bool chatResponse = false)
@@ -3878,6 +4440,14 @@ void setupWebServer()
     server.on("/api/picture/tx", HTTP_POST, []()
     {
         handleApiPictureTx();
+    });
+    server.on("/api/picture/tx/upload", HTTP_POST, []()
+    {
+        handleApiPictureTxUploadComplete();
+    },
+    []()
+    {
+        handleApiPictureTxUploadBody();
     });
     server.on("/api/picture/tx/clear", HTTP_POST, []()
     {
