@@ -53,11 +53,11 @@ bool isRadioReady{false};
 WebServer server(80);
 
 static const char HTML_INDEX[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8><title>T-Beam D-Star Beacon</title><style>
-body{font:15px Arial;margin:10px;max-width:920px;color:#111}button,input,select,textarea{font:inherit}button{margin:4px 4px 4px 0}label{display:block}input,select,textarea{width:100%;box-sizing:border-box;margin:2px 0 7px;padding:5px}input[type=checkbox]{width:auto}textarea{height:7em}fieldset{border:1px solid #bbb;margin:10px 0;padding:8px}legend{font-weight:bold}.p{display:none}.on{display:block}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.s,.note{color:#333;white-space:pre-line}.note{font-size:13px;margin:2px 0 7px}.chat{height:48vh;min-height:260px;overflow:auto;border:1px solid #bbb;background:#fafafa;padding:7px}.b{max-width:78%;margin:5px 0;padding:6px 8px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.rxm{background:#e9eef5;margin-right:auto}.txm{background:#e7f3e7;margin-left:auto}.meta{font-size:12px;color:#555;margin-bottom:2px}.empty{color:#666;padding:8px}.dest,.sendrow,.row{display:flex;gap:8px;align-items:center}.dest{margin-top:7px}.dest label{margin:0}.dest input{width:8.5em;margin:0}.sendrow{align-items:stretch}.sendrow label{flex:1}.sendrow button{width:auto;min-width:76px;padding:6px 12px}.msg{height:4.2em}.foot{margin-top:4px}.picgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pane{border:1px solid #bbb;padding:8px}.pic{width:100%;height:auto;max-width:320px;background:#eee;border:1px solid #bbb}.mini{width:5.5em}.grow{flex:1}.bar{height:8px;background:#ddd;margin:4px 0}.bar span{display:block;height:100%;background:#49795f;width:0}@media(max-width:720px){.g,.picgrid{display:block}.sendrow{display:flex}.dest,.row{flex-wrap:wrap}.b{max-width:92%}}
+body{font:15px Arial;margin:10px;max-width:920px;color:#111}button,input,select,textarea{font:inherit}button{margin:4px 4px 4px 0}label{display:block}input,select,textarea{width:100%;box-sizing:border-box;margin:2px 0 7px;padding:5px}input[type=checkbox]{width:auto}textarea{height:7em}fieldset{border:1px solid #bbb;margin:10px 0;padding:8px}legend{font-weight:bold}.p{display:none}.on{display:block}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.s,.note{color:#333;white-space:pre-line}.note{font-size:13px;margin:2px 0 7px}.chat{height:48vh;min-height:260px;overflow:auto;border:1px solid #bbb;background:#fafafa;padding:7px}.gpslog{height:32vh;min-height:170px;overflow:auto;border:1px solid #bbb;background:#fafafa;padding:7px;margin:8px 0;white-space:pre-line}.b{max-width:78%;margin:5px 0;padding:6px 8px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.rxm{background:#e9eef5;margin-right:auto}.txm{background:#e7f3e7;margin-left:auto}.meta{font-size:12px;color:#555;margin-bottom:2px}.empty{color:#666;padding:8px}.dest,.sendrow,.row{display:flex;gap:8px;align-items:center}.dest{margin-top:7px}.dest label{margin:0}.dest input{width:8.5em;margin:0}.sendrow{align-items:stretch}.sendrow label{flex:1}.sendrow button{width:auto;min-width:76px;padding:6px 12px}.msg{height:4.2em}.foot{margin-top:4px}.picgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pane{border:1px solid #bbb;padding:8px}.pic{width:100%;height:auto;max-width:320px;background:#eee;border:1px solid #bbb}.mini{width:5.5em}.grow{flex:1}.bar{height:8px;background:#ddd;margin:4px 0}.bar span{display:block;height:100%;background:#49795f;width:0}@media(max-width:720px){.g,.picgrid{display:block}.sendrow{display:flex}.dest,.row{flex-wrap:wrap}.b{max-width:92%}}
 </style></head><body><h2>T-Beam D-Star Beacon</h2><button id=mb onclick="tab('m')">Messages</button><button id=pb onclick="tab('p')">Pictures</button><button id=gb onclick="tab('g')">GPS</button><button id=cb onclick="tab('c')">Config</button>
 <section id=m class=p><form id=mf><input type=hidden name=AppPayloadToMode value=destination><div id=cl class=chat></div><div class=dest><label for=dc>Destination call sign</label><input id=dc name=DestinationCallsign maxlength=8 autocomplete=off autocapitalize=characters></div><div class=sendrow><label>Transmit Text<textarea class=msg name=AppMessage maxlength=128></textarea></label><button id=sb>Send</button></div><div><span id=cc class=s>0/128</span> <span id=ms class=s></span></div><div id=rt class="s foot"></div></form></section>
 <section id=p class=p><div class=picgrid><div class=pane><b>Received Picture</b><br><canvas id=prx class=pic width=320 height=240></canvas><div id=pm class=s></div><div id=pbar class=bar><span></span></div></div><div class=pane><b>Transmit Picture</b><br><canvas id=ptx class=pic width=320 height=240></canvas><form id=pf><label>Image file<input id=pfile type=file accept=image/*></label><div class=row><label class=grow>Destination call sign<input name=PictureDestination maxlength=8 autocomplete=off autocapitalize=characters></label><label class=mini>Picture #<input name=PictureNumber type=number min=0 max=255 value=68></label><label class=mini>Quality<select name=PictureQuality><option value=25>25%</option><option value=50>50%</option><option value=75 selected>75%</option></select></label><label class=mini>Size<select name=PictureSize><option value=160x120>160x120</option><option value=320x240 selected>320x240</option><option value=640x480>640x480</option></select></label></div><label>Attached message<input name=PictureMessage maxlength=80></label><label><input name=PictureUseGps type=checkbox> Current GPS position</label><button id=psb>Send Picture</button><span id=pts class=s></span></form></div></div></section>
-<section id=g class=p><form id=gf><div id=gs class=s></div><div id=gl class=s></div><div class=g><label><input name=UseManualLocation type=checkbox> Use manual coordinates</label><span></span><label>Latitude<input name=ManualLatitude type=number step=.000001 min=-90 max=90></label><label>Longitude<input name=ManualLongitude type=number step=.000001 min=-180 max=180></label><label>Altitude ft<input name=ManualAltitudeFeet type=number step=1></label></div><button>Save GPS</button><span id=gpss class=s></span></form></section>
+<section id=g class=p><form id=gf><div id=gs class=s></div><div id=gl class=gpslog></div><div class=g><label><input name=UseManualLocation type=checkbox> Use manual coordinates</label><span></span><label>Latitude<input name=ManualLatitude type=number step=.000001 min=-90 max=90></label><label>Longitude<input name=ManualLongitude type=number step=.000001 min=-180 max=180></label><label>Altitude ft<input name=ManualAltitudeFeet type=number step=1></label></div><button>Save GPS</button><span id=gpss class=s></span></form></section>
 <section id=c class=p><form id=cf><input type=hidden name=_form value=1>
 <fieldset><legend>D-Star</legend><div class=g><label>My call<input name=Callsign maxlength=8></label><label>Rig ID<input name=RigId maxlength=4></label><label>YOUR call<input name=Companion maxlength=8></label><label>RPT1<input name=Repeater maxlength=8></label><label>RPT2<input name=Destination maxlength=8></label></div></fieldset>
 <fieldset><legend>RF</legend><div class=g><label>RX MHz<input name=QRT></label><label>TX MHz, 0=simplex<input name=TxQRT></label><label>Trim kHz<input name=Offset type=number step=.001></label><label>Power dBm<input name=PWR type=number min=2 max=17></label><label><input name=useFastData type=checkbox> Fast data TX</label></div></fieldset>
@@ -69,7 +69,7 @@ let D=document,T=0,L=0,G=0,W0={},B=[],MI=0,LP=0,PI=0,PK='',PP=0,RQ=75,TXI=0,TXIM
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function cc(){F('cc').textContent=(N('AppMessage').value.length||0)+'/128'}
 function wifiChanged(){return ['WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns'].some(k=>(N(k).value||'')!=(W0[k]||''))||N('WifiDhcp').checked!=!!W0.WifiDhcp}
 function fill(c){['Callsign','RigId','Companion','Repeater','Destination','QRT','TxQRT','Offset','PWR','dStarMsg','dprsMsg','BeaconInterval','Suffix','aprsSymbol','WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns','BatteryChargeCurrentMa','VbusCurrentLimitMa','LowBatteryWarnPercent','LowBatteryShutdownPercent'].forEach(k=>v(k,c[k]));v('WifiPassword','');N('WifiPassword').placeholder=c.WifiPasswordSet?'leave blank to keep current':'not set';v('BatteryProfile',c.BatteryProfile||'no-charge');v('BatteryChargeVoltageMv',c.BatteryChargeVoltageMv||4200);ch('useFastData',c.useFastData);ch('useFastGPS',c.useFastGPS);ch('WifiDhcp',c.WifiDhcp!==false);ch('BatteryChargingEnabled',c.BatteryChargingEnabled);F('ps').textContent=(c.PowerStatus||'')+(c.PowerChargerEnabled?' charger enabled':(c.PowerDisableReason?' charger off: '+c.PowerDisableReason:''));W0={WifiMode:c.WifiMode||'ap',WifiSsid:c.WifiSsid||'',WifiSecurity:c.WifiSecurity||'wpa2',WifiDhcp:c.WifiDhcp!==false,WifiStaticIp:c.WifiStaticIp||'',WifiGateway:c.WifiGateway||'',WifiSubnet:c.WifiSubnet||'255.255.255.0',WifiDns:c.WifiDns||''};if(!T){v('DestinationCallsign',c.Companion||'CQCQCQ')}v('PictureDestination',c.Companion||'CQCQCQ')}async function lc(){let r=await fetch('/api/config');fill(await r.json());L=1}
-function fg(g){ch('UseManualLocation',g.UseManualLocation);v('ManualLatitude',g.ManualLatitude);v('ManualLongitude',g.ManualLongitude);v('ManualAltitudeFeet',g.ManualAltitudeFeet);F('gs').textContent='Active '+(g.ActiveLocationSource||'none')+': '+(g.ActiveLatitude||'0')+', '+(g.ActiveLongitude||'0')+' alt '+(g.ActiveAltitudeFeet||0)+' ft\nGPS sats '+(g.Satellites||0)+' HDOP '+(g.HDOP||'?')+' fix '+(g.GpsLocationValid?'yes':'no')+' age '+(g.GpsLocationAgeMs||-1)+' ms\nUTC '+((g.UtcDate||'')+' '+(g.UtcTime||'')).trim()+'\nNMEA chars '+(g.CharsProcessed||0)+' sentences '+(g.SentencesWithFix||0)+' bad '+(g.FailedChecksum||0);let a=g.RemoteGps||[],r=a.map(e=>(e.utc?e.utc+' ':'')+(e.call||'?')+' '+(e.position||'')+(e.hasRange?' '+e.distanceMi+' mi '+e.bearingDeg+' deg':'')+' '+(e.source||'')).join('\n');F('gl').textContent='Remote GPS '+(g.RemoteGpsStored||0)+'/'+(g.RemoteGpsCapacity||0)+(r?'\n'+r:'\nnone')}
+function fg(g){ch('UseManualLocation',g.UseManualLocation);v('ManualLatitude',g.ManualLatitude);v('ManualLongitude',g.ManualLongitude);v('ManualAltitudeFeet',g.ManualAltitudeFeet);F('gs').textContent='Active '+(g.ActiveLocationSource||'none')+': '+(g.ActiveLatitude||'0')+', '+(g.ActiveLongitude||'0')+' alt '+(g.ActiveAltitudeFeet||0)+' ft\nGPS sats '+(g.Satellites||0)+' HDOP '+(g.HDOP||'?')+' fix '+(g.GpsLocationValid?'yes':'no')+' age '+(g.GpsLocationAgeMs||-1)+' ms\nUTC '+((g.UtcDate||'')+' '+(g.UtcTime||'')).trim()+'\nNMEA chars '+(g.CharsProcessed||0)+' sentences '+(g.SentencesWithFix||0)+' bad '+(g.FailedChecksum||0);let a=g.RemoteGps||[],r=a.map(e=>(e.utc?e.utc+' ':'')+(e.call||'?')+' '+(e.hasPictureNumber?'pic '+e.pictureNumber+' ':'')+(e.position||'')+(e.hasRange?' '+e.distanceMi+' mi '+e.bearingDeg+' deg':'')+' '+(e.source||'')).join('\n');F('gl').textContent='Remote GPS '+(g.RemoteGpsStored||0)+'/'+(g.RemoteGpsCapacity||0)+(r?'\n'+r:'\nnone')}
 async function lg(){let r=await fetch('/api/gps');fg(await r.json());G=1}
 function uh(s){let a=new Uint8Array((s||'').length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(s.substr(i*2,2),16);return a}function hx(a){let h='0123456789ABCDEF',s='';for(let i=0;i<a.length;i++)s+=h[a[i]>>4]+h[a[i]&15];return s}
 const JZ=[0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63],JY=[16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99],JC=[17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99],BDY=[0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0],VDY=[0,1,2,3,4,5,6,7,8,9,10,11],BAY=[0,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125],VAY=[1,2,3,0,4,17,5,18,33,49,65,6,19,81,97,7,34,113,20,50,129,145,161,8,35,66,177,193,21,82,209,240,36,51,98,114,130,9,10,22,23,24,25,26,37,38,39,40,41,42,52,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,225,226,227,228,229,230,231,232,233,234,241,242,243,244,245,246,247,248,249,250],BDC=[0,0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0],VDC=[0,1,2,3,4,5,6,7,8,9,10,11],BAC=[0,0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,119],VAC=[0,1,2,3,17,4,5,33,49,6,18,65,81,7,97,113,19,34,50,129,8,20,66,145,161,177,193,9,35,51,82,240,21,98,114,209,10,22,36,52,225,37,241,23,24,25,26,38,39,40,41,42,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,130,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,226,227,228,229,230,231,232,233,234,242,243,244,245,246,247,248,249,250];
@@ -186,6 +186,8 @@ struct RemoteGpsLogEntry
     uint32_t receivedMillis{0};
     double latitude{0.0};
     double longitude{0.0};
+    uint8_t pictureNumber{0};
+    bool hasPictureNumber{false};
     char utc[10]{0};
     char callsign[14]{0};
     char source[14]{0};
@@ -214,6 +216,10 @@ uint8_t m_pictureRxPendingMessageNumber{0};
 bool m_pictureRxPendingMessageValid{false};
 char m_pictureRxPendingGps[70]{0};
 uint32_t m_pictureRxPendingGpsMillis{0};
+char m_pictureRxPendingGpsCallsign[14]{0};
+double m_pictureRxPendingGpsLatitude{0.0};
+double m_pictureRxPendingGpsLongitude{0.0};
+bool m_pictureRxPendingGpsValid{false};
 char m_pictureTxMessage[82]{0};
 char m_pictureTxGps[96]{0};
 uint32_t m_pictureTxTileCount{0};
@@ -1052,22 +1058,64 @@ bool parsePictureGpsMetadata(const uint8_t* payload, size_t payloadLength,
     return true;
 }
 
-void appendRemoteGpsEntry(const String& callsign, double latitude, double longitude, const char* source)
+bool freshPendingPictureGps()
+{
+    return m_pictureRxPendingGpsValid &&
+           m_pictureRxPendingGps[0] != '\0' &&
+           millis() - m_pictureRxPendingGpsMillis < 60000UL;
+}
+
+void clearPendingPictureGps()
+{
+    m_pictureRxPendingGps[0] = '\0';
+    m_pictureRxPendingGpsCallsign[0] = '\0';
+    m_pictureRxPendingGpsMillis = 0;
+    m_pictureRxPendingGpsLatitude = 0.0;
+    m_pictureRxPendingGpsLongitude = 0.0;
+    m_pictureRxPendingGpsValid = false;
+}
+
+void fillRemoteGpsEntry(RemoteGpsLogEntry& entry, const String& callsign,
+                        double latitude, double longitude, const char* source,
+                        int16_t pictureNumber)
+{
+    entry.id = ++m_remoteGpsNewestId;
+    entry.receivedMillis = millis();
+    entry.latitude = latitude;
+    entry.longitude = longitude;
+    entry.hasPictureNumber = pictureNumber >= 0;
+    entry.pictureNumber = entry.hasPictureNumber ? static_cast<uint8_t>(pictureNumber) : 0;
+    copyStringToBuffer(entry.utc, sizeof(entry.utc), gpsUtcTimestamp());
+    copyStringToBuffer(entry.callsign, sizeof(entry.callsign), callsign.substring(0, sizeof(entry.callsign) - 1));
+    copyStringToBuffer(entry.source, sizeof(entry.source), String(source == nullptr ? "" : source));
+    copyStringToBuffer(entry.position, sizeof(entry.position), formatDprsPosition(latitude, longitude));
+}
+
+void appendRemoteGpsEntry(const String& callsign, double latitude, double longitude, const char* source,
+                          int16_t pictureNumber = -1)
 {
     if(m_remoteGpsLog == nullptr || m_remoteGpsCapacity == 0)
     {
         return;
     }
 
+    if(pictureNumber >= 0)
+    {
+        for(uint16_t i = 0; i < m_remoteGpsCapacity; i++)
+        {
+            RemoteGpsLogEntry& existing = m_remoteGpsLog[i];
+            if(existing.id != 0 &&
+               existing.hasPictureNumber &&
+               existing.pictureNumber == static_cast<uint8_t>(pictureNumber))
+            {
+                fillRemoteGpsEntry(existing, callsign, latitude, longitude, source, pictureNumber);
+                return;
+            }
+        }
+    }
+
     RemoteGpsLogEntry& entry = m_remoteGpsLog[m_remoteGpsNext];
-    entry.id = ++m_remoteGpsNewestId;
-    entry.receivedMillis = millis();
-    entry.latitude = latitude;
-    entry.longitude = longitude;
-    copyStringToBuffer(entry.utc, sizeof(entry.utc), gpsUtcTimestamp());
-    copyStringToBuffer(entry.callsign, sizeof(entry.callsign), callsign.substring(0, sizeof(entry.callsign) - 1));
-    copyStringToBuffer(entry.source, sizeof(entry.source), String(source == nullptr ? "" : source));
-    copyStringToBuffer(entry.position, sizeof(entry.position), formatDprsPosition(latitude, longitude));
+    fillRemoteGpsEntry(entry, callsign, latitude, longitude, source, pictureNumber);
 
     m_remoteGpsNext = (m_remoteGpsNext + 1) % m_remoteGpsCapacity;
     if(m_remoteGpsSize < m_remoteGpsCapacity)
@@ -1085,7 +1133,6 @@ bool handleDprsAppData(const String& raw)
     {
         return false;
     }
-    appendRemoteGpsEntry(callsign, latitude, longitude, "dprs");
     char formatted[70];
     snprintf(formatted, sizeof(formatted), "%.6f, %.6f (%s)",
              latitude, longitude, formatDprsPosition(latitude, longitude).c_str());
@@ -1094,12 +1141,21 @@ bool handleDprsAppData(const String& raw)
         if(m_pictureRx.available && millis() - m_pictureRx.lastMillis < 60000UL)
         {
             copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), String(formatted));
+            appendRemoteGpsEntry(callsign, latitude, longitude, "picture", m_pictureRx.sequence);
         }
         else
         {
             copyStringToBuffer(m_pictureRxPendingGps, sizeof(m_pictureRxPendingGps), String(formatted));
+            copyStringToBuffer(m_pictureRxPendingGpsCallsign, sizeof(m_pictureRxPendingGpsCallsign), callsign);
+            m_pictureRxPendingGpsLatitude = latitude;
+            m_pictureRxPendingGpsLongitude = longitude;
+            m_pictureRxPendingGpsValid = true;
             m_pictureRxPendingGpsMillis = millis();
         }
+    }
+    else
+    {
+        appendRemoteGpsEntry(callsign, latitude, longitude, "dprs");
     }
     Serial.printf("[gps-rx] source=%s lat=%.6f lon=%.6f\n",
                   callsign.c_str(), latitude, longitude);
@@ -1298,12 +1354,15 @@ void resetPictureRxFor(const rsms1::PictureTileFrame& frame, const rsms1::Pictur
         memcpy(m_pictureRx.gps, priorGps, sizeof(m_pictureRx.gps));
         memcpy(m_pictureRx.metadata, priorMetadata, sizeof(m_pictureRx.metadata));
     }
-    else if(m_pictureRxPendingGps[0] != '\0' &&
-            millis() - m_pictureRxPendingGpsMillis < 60000UL)
+    else if(freshPendingPictureGps())
     {
         copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), String(m_pictureRxPendingGps));
-        m_pictureRxPendingGps[0] = '\0';
-        m_pictureRxPendingGpsMillis = 0;
+        appendRemoteGpsEntry(String(m_pictureRxPendingGpsCallsign),
+                             m_pictureRxPendingGpsLatitude,
+                             m_pictureRxPendingGpsLongitude,
+                             "picture",
+                             frame.sequence);
+        clearPendingPictureGps();
         m_pictureRx.metadata[0] = '\0';
     }
     else
@@ -1432,12 +1491,15 @@ bool storePictureMetadata(const rsms1::PictureRawFrame& frame)
         {
             m_pictureRx.message[0] = '\0';
         }
-        if(m_pictureRxPendingGps[0] != '\0' &&
-           millis() - m_pictureRxPendingGpsMillis < 60000UL)
+        if(freshPendingPictureGps())
         {
             copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), String(m_pictureRxPendingGps));
-            m_pictureRxPendingGps[0] = '\0';
-            m_pictureRxPendingGpsMillis = 0;
+            appendRemoteGpsEntry(String(m_pictureRxPendingGpsCallsign),
+                                 m_pictureRxPendingGpsLatitude,
+                                 m_pictureRxPendingGpsLongitude,
+                                 "picture",
+                                 frame.sequence);
+            clearPendingPictureGps();
         }
         else
         {
@@ -1479,7 +1541,7 @@ bool storePictureMetadata(const rsms1::PictureRawFrame& frame)
                                latitude, longitude, formattedGps))
     {
         copyStringToBuffer(m_pictureRx.gps, sizeof(m_pictureRx.gps), formattedGps);
-        appendRemoteGpsEntry(frame.source, latitude, longitude, "picture");
+        appendRemoteGpsEntry(frame.source, latitude, longitude, "picture", frame.sequence);
     }
     return true;
 }
@@ -3373,14 +3435,32 @@ void writeGpsJson(int code = 200, const String& error = "")
     printJsonBoolField(webResponse, "RemoteGpsInPsram", m_remoteGpsInPsram);
     webResponse.printf("\"RemoteGpsNewestId\":%lu,", static_cast<unsigned long>(m_remoteGpsNewestId));
     webResponse.print("\"RemoteGps\":[");
-    for(uint16_t offset = 0; offset < m_remoteGpsSize; offset++)
+    uint16_t emittedGpsEntries{0};
+    uint32_t cursorId{0xFFFFFFFFUL};
+    while(emittedGpsEntries < m_remoteGpsSize)
     {
-        uint16_t index = (m_remoteGpsNext + m_remoteGpsCapacity - 1 - offset) % m_remoteGpsCapacity;
+        uint32_t bestId{0};
+        uint16_t index{0};
+        for(uint16_t i = 0; i < m_remoteGpsCapacity; i++)
+        {
+            uint32_t id = m_remoteGpsLog[i].id;
+            if(id != 0 && id < cursorId && id > bestId)
+            {
+                bestId = id;
+                index = i;
+            }
+        }
+        if(bestId == 0)
+        {
+            break;
+        }
         const RemoteGpsLogEntry& entry = m_remoteGpsLog[index];
-        if(offset > 0)
+        if(emittedGpsEntries > 0)
         {
             webResponse.print(',');
         }
+        cursorId = bestId;
+        emittedGpsEntries++;
         double distanceKm = localValid ?
                             distanceKmBetween(localLat, localLon, entry.latitude, entry.longitude) :
                             0.0;
@@ -3393,6 +3473,8 @@ void writeGpsJson(int code = 200, const String& error = "")
         printJsonCStringField(webResponse, "call", entry.callsign);
         printJsonCStringField(webResponse, "source", entry.source);
         printJsonCStringField(webResponse, "position", entry.position);
+        printJsonBoolField(webResponse, "hasPictureNumber", entry.hasPictureNumber);
+        printJsonNumberField(webResponse, "pictureNumber", entry.hasPictureNumber ? entry.pictureNumber : -1);
         webResponse.printf("\"lat\":\"%.6f\",", entry.latitude);
         webResponse.printf("\"lon\":\"%.6f\",", entry.longitude);
         webResponse.printf("\"ageSec\":%lu,", static_cast<unsigned long>((millis() - entry.receivedMillis) / 1000));
