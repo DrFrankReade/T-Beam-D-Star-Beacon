@@ -1,20 +1,29 @@
 # T-Beam D-Star Beacon
 
-V0.1 Text Only release for the LilyGO T-Beam 433 MHz SX1278 board with AXP2101 power management. This fork started from OK1CHP's D-Star Beacon and is built with PlatformIO.
+Firmware for the LilyGO T-Beam 433 MHz SX1278 board with AXP2101 power management. This project started from OK1CHP's D-Star Beacon and is now a PlatformIO-based T-Beam D-Star web gateway/beacon with RS-MS1 text, picture, and GPS/D-PRS support.
 
-This release is intended as a stable branch point for text-only D-Star app-data work: RS-MS1 text send/receive, native DV text configuration, DPRS/GPS beaconing, AXP2101 power safety, and the lightweight web interface. RS-MS1 picture protocol notes are documented for the next phase, but picture UI/RF transfer is not part of V0.1.
+Current branch status: RS-MS1 text chat, RS-MS1 picture send/receive, received GPS/D-PRS lists, native DV text configuration, DPRS beaconing, AXP2101 power safety, and the lightweight web interface are working on the `T-BEAM-AXP2101-V1.2` test hardware.
 
-Protocol documentation:
+## Protocol Documentation
 
-* `docs/d-star-nonvoice-data-protocol.md` - D-Star non-voice data layers, native DV text, DPRS, RS-MS1 text, RS-MS1 picture notes, checksums, examples, and sources.
-* `docs/rs-ms1-bluetooth-spp-protocol.md` - detailed RS-MS1 Bluetooth SPP text/picture frame notes from sanitized bench captures.
+The non-voice D-Star and RS-MS1 protocol notes are the main reference for this project:
+
+| Document | Contents |
+|---|---|
+| [D-Star non-voice data protocol](docs/d-star-nonvoice-data-protocol.md) | RF header fields used here, native DV text, DPRS/GPS strings, RS-MS1 text, RS-MS1 pictures, checksums, examples, and sources. Voice/AMBE is intentionally out of scope. |
+| [RS-MS1 Bluetooth SPP protocol](docs/rs-ms1-bluetooth-spp-protocol.md) | Sanitized RS-MS1 text and picture frame grammar, escaping, text checksums, picture control bytes, and examples from bench captures. |
+| [RS-MS1A picture format standard](docs/rs-ms1a-picture-format-standard.md) | Picture record bytes, tile checksums, JPEG quality/table selection, attached message/location behavior, and repair/retry semantics. |
+| [RS-MS1 protocol handoff, 2026-07-06](docs/rs-ms1a-protocol-handoff-20260706.md) | Concise implementation reference imported from the reverse-engineering lab. |
+
+Raw reverse-engineering captures are not included here because they may contain operator callsigns.
 
 ## Technical details and features
 * It uses sx127x FSK Continuous direct Mode, PreambleDetect and SyncAddress on DIO0, Dclk(DIO1) and Data(DIO2)
 * RX stop happens after D-Star ending frame or failed receiving frame sync packet.
-* Decodes D-Star RF Header, the native 20-character DV message, and D-Star app-data payloads that can be decoded with RS-MS1, D-Rats, or another app.
-* Could send DPRS possition report with coordinates from local GPS with configured timeout.
-* Web interface is used to send/receive RS-MS1-style app-data text, send native DV text, and configure the transceiver.
+* Decodes D-Star RF Header, the native 20-character DV message, DPRS/GPS strings, RS-MS1 text, and RS-MS1 picture app-data.
+* Sends DPRS position reports with coordinates from local GPS or configured manual coordinates.
+* Web interface sends/receives RS-MS1-style app-data text, sends/receives RS-MS1 pictures, tracks received GPS/D-PRS coordinates, sends native DV text, and configures the transceiver.
+* Browser-side picture TX performs image encoding on the host, uploads one staged binary stream to PSRAM, then the T-Beam keys once and transmits from RAM.
 * It starts its own hotspot by default. Optional client mode connects to a configured SSID and falls back to the hotspot if connection fails.
 * AXP2101 power management is configured explicitly from `config.txt`, with charging disabled by default.
 
@@ -60,11 +69,15 @@ Probably best D-Star info sources:
 * __to__ -  timeout until the Received screen is shown
 
 ### Web interface
-Connect to the IP address shown on the display with a browser. The default tab is `Messages`; it sends RS-MS1-style app-data text and shows a RAM-backed chat transcript of sent and received text captured from RF, including source/destination callsigns when available, while preserving the Bluetooth RS-MS1 data bridge. Native DV text is configured and test-transmitted from the Config tab.
+Connect to the IP address shown on the display with a browser. The default tab is `Messages`; it sends RS-MS1-style app-data text and shows a RAM/PSRAM-backed chat transcript of sent and received text captured from RF, including source/destination callsigns when available, while preserving the Bluetooth RS-MS1 data bridge. Native DV text is configured and test-transmitted from the Config tab.
+
+The `Pictures` tab receives RS-MS1 pictures tile-by-tile and sends browser-encoded pictures. For transmit, the browser encodes all tiles in RAM, uploads one binary payload to the T-Beam, and the T-Beam streams it from PSRAM during one RF key-up. For receive, a valid new picture number starts a new image; retries with the same picture number repair missing or corrupt tiles without blanking already-good blocks.
+
+The `GPS` tab shows local GPS status and a scrollable list of remote GPS/D-PRS coordinates seen on RF. Picture-related coordinate sidebands are de-duplicated by picture number so repeated sideband frames do not spam the list.
 
 The page is embedded in firmware and served from flash by the synchronous Arduino `WebServer` with fixed-size response buffers. This avoids the heap fragmentation and connection buildup seen with the previous async web server path. The Config tab stores persistent settings in `config.txt` on the LittleFS filesystem.
 
-The web interface loads normal chat state via the compact `GET /api/chat` endpoint. The larger `GET /api/debug` endpoint remains available for RF/app-data diagnostics, including escaped and hex payload fields. The page only loads the larger config JSON when the Config tab is opened. The GPS tab uses `GET /api/gps` for satellites, HDOP, UTC time, parser counters, and active coordinates.
+The web interface loads normal chat state via the compact `GET /api/chat` endpoint. The larger `GET /api/debug` endpoint remains available for RF/app-data diagnostics, including escaped and hex payload fields. The page only loads the larger config JSON when the Config tab is opened. The GPS tab uses `GET /api/gps` for satellites, HDOP, UTC time, parser counters, active coordinates, and the remote coordinate log.
 
 For repeater operation, set `QRT` to the receive/downlink frequency and `TxQRT` to the transmit/uplink frequency. Leave `TxQRT=0.000` for simplex. `Offset` remains a kHz oscillator/AFC trim and is applied to both RX and TX.
 
@@ -96,9 +109,14 @@ When manual coordinates are enabled, DPRS beacons use those coordinates. GPS UTC
 | `/api/chat` | POST | Send one RS-MS1 app-data text message and return the updated chat transcript |
 | `/api/messages` | GET | Compatibility alias for compact chat JSON |
 | `/api/messages` | POST | Compatibility alias for sending one RS-MS1 app-data text message |
+| `/api/picture` | GET | Current picture RX/TX state |
+| `/api/picture/tiles` | GET | Incremental received picture tile fetch for the browser canvas |
+| `/api/picture/tx/upload` | POST | Upload a browser-built picture frame stream into PSRAM |
+| `/api/picture/tx/start` | POST | Key once and transmit the staged picture stream |
+| `/api/picture/tx/clear` | POST | Clear staged picture TX data |
 | `/api/debug` | GET | Verbose RS-MS1 text state, app-data capacity, RF counters, and escaped/hex diagnostics |
 | `/api/debug` | POST | Send one RS-MS1 app-data text message and return verbose diagnostics |
-| `/api/gps` | GET | Current GPS status, active coordinates, and manual-coordinate settings |
+| `/api/gps` | GET | Current GPS status, active coordinates, remote GPS list, and manual-coordinate settings |
 | `/api/gps` | POST | Save manual-coordinate settings |
 | `/api/testtx` | POST | Send one native D-Star DV text transmission with current runtime settings |
 | `/api/heap` | GET | Heap diagnostics: `{"free":N,"largest":N,"minFree":N}` |
@@ -136,8 +154,8 @@ Supported `BatteryProfile` values are:
 
 For `lipo`, `BatteryChargeVoltageMv` is limited to 4000, 4100, or 4200 mV, and `BatteryChargeCurrentMa` is rounded down to an AXP2101-supported current up to 1000 mA.
 
-### Sending and receiving text messages
-V0.1 focuses on RS-MS1 text. Picture framing is documented for future work in `docs/d-star-nonvoice-data-protocol.md`.
+### Sending and receiving RS-MS1 data
+The Messages tab sends RS-MS1 text. The Pictures tab sends and receives RS-MS1 tiled JPEG pictures. GPS/D-PRS app-data is classified separately from chat and shown in the GPS tab when coordinates are decoded.
 
 # Installation
 Use [PlatformIO](https://platformio.org/) for development:
@@ -148,7 +166,7 @@ pio run -t upload
 
 Before uploading, configure the callsign and safe power profile in `src/data/config.txt` or use the web Config tab after first boot. The firmware starts in local AP mode by default. Client WiFi mode can be configured later by entering SSID/password/TCP settings manually.
 
-WiFi scanning is intentionally not included in V0.1 because it caused AP stability problems during hardware testing.
+WiFi scanning is intentionally not included because AP+STA scans caused stability problems during hardware testing.
 
 ## HW requirement
 This code is now configured for the LilyGO T-Beam 433MHz SX1278 version with the AXP2101 PMU. Older AXP192/AXP202 T-Beams need a separate PMU implementation. Other ESP32 SX1278 boards could be used too, but check pin assignments, PMU wiring, and charger behavior before connecting a battery.
@@ -189,22 +207,8 @@ works GMSK at 4800bits/s fine at +/- 600Hz offset from the carrier frequency. Wi
 * RS-MS1 text payload checksums are `sum(unescaped_text_bytes) & 0xFF`; only observed reserved text/checksum bytes are escaped before `CR NUL`. Do not escape every byte below `0x20`.
 * DPRS/GPS app data such as `$$CRC...` is not RS-MS1 text chat and should be classified separately.
 * Web-originated RS-MS1 text defaults to no extra D-Star fill-frame padding. Hidden `config.txt` options exist only for receiver compatibility testing.
-* RS-MS1 picture frames use `$$Pic,<from>,<to>,<sequence><check>` where `check = sequence + 0x7C + sum(from) + sum(to)`.
-* Picture payload records are tiled 16 x 16 JPEG scan payloads with an additive tile checksum. See `docs/rs-ms1-bluetooth-spp-protocol.md`.
- 
-* There are probably two types of image sending. 
- * When is the image sent from RS-MS1 -> IC705 -> ESP32 -> RS-MS1 then it works.
- * Sending from IC-705 when PTT is pressed (together with voice) works fine as well.
- * Sending whole image from IC-705 does not work. It sens for me unknown data (is that maybe DV Fast):
-```U0x85, 0x24, 0x24, u0x83, 0x43, 0x52, 
-U0x85, 0x31, 0x46, u0x83, 0x34, 0x44, 
-U0x85, 0x4F, 0x4B, u0x83, 0x31, 0x43, 
-U0x85, 0x50, 0x2D, u0x83, 0x31, 0x3E, 
-U0x85, 0x50, 0x49, u0x83, 0x37, 0x30, 
-U0x85, 0x2C, 0x44, u0x83, 0x53, 0x54, 
-U0x94, 0x52, 0x2A, u0x83, 0x3A, 0x21, 
-U0x94, 0x33, 0x45, u0x83, 0x2D, 0x2F,
-U0x94, 0x77, 0x69, u0x83, 0x74, 0x68, 
-U0x94, 0x31, 0x43, u0x83, 0x48, 0x50, 
-U0x8C, 0x83, 0x39, u0x83, 0xE2, 0x9A, 
-```
+* RS-MS1 picture frames use `$$Pic,<from>,<to>,<picture_number_hex><check_hex>`, where `check = (0x58 + sum(from) + sum(to) + sum(ascii(picture_number_hex))) & 0xFF`.
+* Picture payload records are tiled 16 x 16 JPEG scan payloads with an additive tile checksum: `sum(record + x + y + jpeg_scan_payload) & 0xFF`.
+* Picture record bytes select both resolution and quality: `00/01/02` are 160 x 120 at 25/50/75%, `08/09/0A` are 320 x 240, and `10/11/12` are 640 x 480.
+* A repeated picture number is treated as a repair/retry for the same image. A valid different picture number starts a new receive image.
+* See `docs/d-star-nonvoice-data-protocol.md`, `docs/rs-ms1-bluetooth-spp-protocol.md`, and `docs/rs-ms1a-picture-format-standard.md` for packet examples and implementation details.

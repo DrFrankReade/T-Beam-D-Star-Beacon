@@ -6,7 +6,7 @@ Scope: this document covers the non-voice data paths used by this T-Beam firmwar
 - Native 20-character DV text
 - DPRS/GPS app-data strings
 - RS-MS1 text chat frames
-- First-look RS-MS1 picture frames
+- RS-MS1 picture frames
 
 It intentionally does not document AMBE voice encoding, voice interleaving internals, or repeater network routing beyond the callsign fields needed by this firmware.
 
@@ -22,10 +22,10 @@ Do not treat these as the same message type:
 | Native DV text | slow-data type `0x40` | Radio display message, 20 characters | Config tab only; not the Messages tab |
 | DPRS/GPS app data | slow-data type `0x30`, often `$$CRC...` | APRS-style position/status text | Generated for beacons, classified as non-chat on RX |
 | RS-MS1 text | `$$Msg,` | App-to-app text chat | Messages tab RX/TX, 128-character web input limit |
-| RS-MS1 picture | `$$Pic,` | App-to-app tiled image transfer | Documented; firmware picture UI not in V0.1 |
+| RS-MS1 picture | `$$Pic,` | App-to-app tiled image transfer | Pictures tab RX/TX |
 | Fill/sync data | D-Star transport frames | Idle, sync, or receiver settling | Not part of RS-MS1 checksums or display text |
 
-V0.1 Text Only means RF text chat, DPRS beacon support, native DV text configuration, GPS status, power safety, and web/serial diagnostics are in scope. Picture send/receive is intentionally not in this firmware release.
+This document covers the non-voice RF/app-data paths used by the firmware. RS-MS1 text, RS-MS1 pictures, and DPRS/GPS app-data are separate payload types even when they share the same D-Star data transport.
 
 ## RF Header
 
@@ -334,7 +334,7 @@ Firmware direction for picture work:
 
 RS-MS1 text and DPRS strings are app-level byte streams. D-Star RF then splits those bytes into normal DV slow data or DV fast data.
 
-V0.1 web-originated RS-MS1 text uses normal DV slow app data and no added fill padding:
+Web-originated RS-MS1 text uses normal DV slow app data and no added fill padding by default:
 
 ```text
 AppDataTxLeadFillFrames=0
