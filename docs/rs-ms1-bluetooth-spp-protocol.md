@@ -255,13 +255,17 @@ Picture frames are CR-terminated and do not include a trailing NUL.
 The four hex characters in `<control>` are two bytes:
 
 ```text
-sequence = picture index byte
-offset   = (0x7C + sum(ascii(from)) + sum(ascii(to))) & 0xFF
-check    = (sequence + offset) & 0xFF
+picture_number_hex = two uppercase ASCII hex digits for the picture index byte
+check    = (
+  0x58
+  + sum(ascii(from))
+  + sum(ascii(to))
+  + sum(ascii(picture_number_hex))
+) & 0xFF
 control  = <sequence><check>
 ```
 
-For a new picture, increment the sequence. For retry or block repair of the same picture, reuse the same sequence.
+For a new picture, increment the sequence. For retry or block repair of the same picture, reuse the same sequence. Do not use the older `0x7C + source + destination + numeric_sequence` shortcut.
 
 Picture payload tiles are independent 16 x 16 JPEG scan payloads:
 
@@ -273,11 +277,25 @@ tile_checksum = sum(record + x + y + jpeg_scan_payload) & 0xFF
 Observed record bytes:
 
 ```text
-09 = 320x240 image, 20 x 15 tiles
-12 = 640x480 image, 40 x 30 tiles
+00 = 160x120, quality 25%, 10 x 8 tiles
+01 = 160x120, quality 50%, 10 x 8 tiles
+02 = 160x120, quality 75%, 10 x 8 tiles
+08 = 320x240, quality 25%, 20 x 15 tiles
+09 = 320x240, quality 50%, 20 x 15 tiles
+0A = 320x240, quality 75%, 20 x 15 tiles
+10 = 640x480, quality 25%, 40 x 30 tiles
+11 = 640x480, quality 50%, 40 x 30 tiles
+12 = 640x480, quality 75%, 40 x 30 tiles
 ```
 
 Image encoding should stay on a host or companion tool where possible. The T-Beam firmware should act as a gateway for host-generated `$$Pic` frames rather than attempting JPEG tiling on-device.
+
+Attached picture text uses a normal `$$Msg` frame with a raw binding suffix after the escaped text checksum:
+
+```text
+,<picture_number_hex><suffix_checksum>
+suffix_checksum = sum(ascii(picture_number_hex)) & 0xFF
+```
 
 ## Firmware Checklist
 

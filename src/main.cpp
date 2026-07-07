@@ -21,6 +21,7 @@
 #include "esp_heap_caps.h"
 #include "chat_log.h"
 #include "rsms1_frames.h"
+#include "rsms1_picture.h"
 #include "web_json.h"
 
 #ifndef LORA_IO1
@@ -52,9 +53,10 @@ bool isRadioReady{false};
 WebServer server(80);
 
 static const char HTML_INDEX[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8><title>T-Beam D-Star Beacon</title><style>
-body{font:15px Arial;margin:10px;max-width:820px;color:#111}button,input,select,textarea{font:inherit}button{margin:4px 4px 4px 0}label{display:block}input,select,textarea{width:100%;box-sizing:border-box;margin:2px 0 7px;padding:5px}input[type=checkbox]{width:auto}textarea{height:7em}fieldset{border:1px solid #bbb;margin:10px 0;padding:8px}legend{font-weight:bold}.p{display:none}.on{display:block}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.s,.note{color:#333;white-space:pre-line}.note{font-size:13px;margin:2px 0 7px}.chat{height:48vh;min-height:260px;overflow:auto;border:1px solid #bbb;background:#fafafa;padding:7px}.b{max-width:78%;margin:5px 0;padding:6px 8px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.rxm{background:#e9eef5;margin-right:auto}.txm{background:#e7f3e7;margin-left:auto}.meta{font-size:12px;color:#555;margin-bottom:2px}.empty{color:#666;padding:8px}.dest,.sendrow{display:flex;gap:8px;align-items:center}.dest{margin-top:7px}.dest label{margin:0}.dest input{width:8.5em;margin:0}.sendrow{align-items:stretch}.sendrow label{flex:1}.sendrow button{width:auto;min-width:76px;padding:6px 12px}.msg{height:4.2em}.foot{margin-top:4px}@media(max-width:620px){.g{display:block}.sendrow{display:flex}.dest{flex-wrap:wrap}.b{max-width:92%}}
-</style></head><body><h2>T-Beam D-Star Beacon</h2><button id=mb onclick="tab('m')">Messages</button><button id=gb onclick="tab('g')">GPS</button><button id=cb onclick="tab('c')">Config</button>
+body{font:15px Arial;margin:10px;max-width:920px;color:#111}button,input,select,textarea{font:inherit}button{margin:4px 4px 4px 0}label{display:block}input,select,textarea{width:100%;box-sizing:border-box;margin:2px 0 7px;padding:5px}input[type=checkbox]{width:auto}textarea{height:7em}fieldset{border:1px solid #bbb;margin:10px 0;padding:8px}legend{font-weight:bold}.p{display:none}.on{display:block}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.s,.note{color:#333;white-space:pre-line}.note{font-size:13px;margin:2px 0 7px}.chat{height:48vh;min-height:260px;overflow:auto;border:1px solid #bbb;background:#fafafa;padding:7px}.b{max-width:78%;margin:5px 0;padding:6px 8px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.rxm{background:#e9eef5;margin-right:auto}.txm{background:#e7f3e7;margin-left:auto}.meta{font-size:12px;color:#555;margin-bottom:2px}.empty{color:#666;padding:8px}.dest,.sendrow,.row{display:flex;gap:8px;align-items:center}.dest{margin-top:7px}.dest label{margin:0}.dest input{width:8.5em;margin:0}.sendrow{align-items:stretch}.sendrow label{flex:1}.sendrow button{width:auto;min-width:76px;padding:6px 12px}.msg{height:4.2em}.foot{margin-top:4px}.picgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pane{border:1px solid #bbb;padding:8px}.pic{width:100%;height:auto;max-width:320px;background:#eee;border:1px solid #bbb}.mini{width:5.5em}.grow{flex:1}.bar{height:8px;background:#ddd;margin:4px 0}.bar span{display:block;height:100%;background:#49795f;width:0}@media(max-width:720px){.g,.picgrid{display:block}.sendrow{display:flex}.dest,.row{flex-wrap:wrap}.b{max-width:92%}}
+</style></head><body><h2>T-Beam D-Star Beacon</h2><button id=mb onclick="tab('m')">Messages</button><button id=pb onclick="tab('p')">Pictures</button><button id=gb onclick="tab('g')">GPS</button><button id=cb onclick="tab('c')">Config</button>
 <section id=m class=p><form id=mf><input type=hidden name=AppPayloadToMode value=destination><div id=cl class=chat></div><div class=dest><label for=dc>Destination call sign</label><input id=dc name=DestinationCallsign maxlength=8 autocomplete=off autocapitalize=characters></div><div class=sendrow><label>Transmit Text<textarea class=msg name=AppMessage maxlength=128></textarea></label><button id=sb>Send</button></div><div><span id=cc class=s>0/128</span> <span id=ms class=s></span></div><div id=rt class="s foot"></div></form></section>
+<section id=p class=p><div class=picgrid><div class=pane><b>Received Picture</b><br><canvas id=prx class=pic width=320 height=240></canvas><div id=pm class=s></div><div id=pbar class=bar><span></span></div></div><div class=pane><b>Transmit Picture</b><br><canvas id=ptx class=pic width=320 height=240></canvas><form id=pf><label>Image file<input id=pfile type=file accept=image/*></label><div class=row><label class=grow>Destination call sign<input name=PictureDestination maxlength=8 autocomplete=off autocapitalize=characters></label><label class=mini>Picture #<input name=PictureNumber type=number min=0 max=255 value=68></label><label class=mini>Quality<select name=PictureQuality><option value=25>25%</option><option value=50>50%</option><option value=75 selected>75%</option></select></label><label class=mini>Size<select name=PictureSize><option value=160x120>160x120</option><option value=320x240 selected>320x240</option><option value=640x480>640x480</option></select></label></div><label>Attached message<input name=PictureMessage maxlength=80></label><label><input name=PictureUseGps type=checkbox> Current GPS position</label><button id=psb>Send Picture</button><span id=pts class=s></span></form></div></div></section>
 <section id=g class=p><form id=gf><div id=gs class=s></div><div class=g><label><input name=UseManualLocation type=checkbox> Use manual coordinates</label><span></span><label>Latitude<input name=ManualLatitude type=number step=.000001 min=-90 max=90></label><label>Longitude<input name=ManualLongitude type=number step=.000001 min=-180 max=180></label><label>Altitude ft<input name=ManualAltitudeFeet type=number step=1></label></div><button>Save GPS</button><span id=gpss class=s></span></form></section>
 <section id=c class=p><form id=cf><input type=hidden name=_form value=1>
 <fieldset><legend>D-Star</legend><div class=g><label>My call<input name=Callsign maxlength=8></label><label>Rig ID<input name=RigId maxlength=4></label><label>YOUR call<input name=Companion maxlength=8></label><label>RPT1<input name=Repeater maxlength=8></label><label>RPT2<input name=Destination maxlength=8></label></div></fieldset>
@@ -63,16 +65,45 @@ body{font:15px Arial;margin:10px;max-width:820px;color:#111}button,input,select,
 <fieldset><legend>WiFi</legend><div class=note>WiFi mode and network changes take effect after reboot. Client mode uses the SSID entered here and falls back to the local access point if it cannot connect.</div><div class=g><label>WiFi mode<select name=WifiMode><option value=ap>Access point</option><option value=client>Client with AP fallback</option></select></label><label>WiFi SSID<input name=WifiSsid maxlength=32></label><label>WiFi password<input name=WifiPassword type=password maxlength=64 placeholder="leave blank to keep current"></label><label>WiFi security<select name=WifiSecurity><option value=wpa2>WPA/WPA2 Personal</option><option value=open>Open</option></select></label><label><input name=WifiDhcp type=checkbox> Use DHCP</label><label>Static IP<input name=WifiStaticIp placeholder="192.168.1.50"></label><label>Gateway<input name=WifiGateway placeholder="192.168.1.1"></label><label>Subnet<input name=WifiSubnet placeholder="255.255.255.0"></label><label>DNS<input name=WifiDns placeholder="192.168.1.1"></label></div></fieldset>
 <fieldset><legend>Battery and Power</legend><div class=g><label>Battery<select name=BatteryProfile><option value=no-charge>No charging</option><option value=none>No battery</option><option value=lifepo4>LiFePO4 monitor</option><option value=lipo>LiPo/Li-ion</option></select></label><label><input name=BatteryChargingEnabled type=checkbox> Enable LiPo charge</label><label>Charge mV<select name=BatteryChargeVoltageMv><option>4000</option><option>4100</option><option>4200</option></select></label><label>Charge mA<input name=BatteryChargeCurrentMa type=number min=0 max=1000 step=25></label><label>USB limit mA<input name=VbusCurrentLimitMa type=number min=100 max=2000 step=100></label><label>Warn %<input name=LowBatteryWarnPercent type=number min=5 max=20></label><label>Shutdown %<input name=LowBatteryShutdownPercent type=number min=0 max=15></label></div><div id=ps class=s></div></fieldset>
 <button>Save</button><button type=button onclick=tt()>Native TX</button><span id=cs class=s></span></form></section><script>
-let D=document,T=0,L=0,G=0,W0={},B=[],MI=0,LP=0,F=x=>D.getElementById(x),N=x=>D.getElementsByName(x)[0];function tab(x){['m','g','c'].forEach(y=>F(y).className='p '+(x==y?'on':''));F('mb').disabled=x=='m';F('gb').disabled=x=='g';F('cb').disabled=x=='c';if(x=='c')lc();if(x=='g')lg()}function v(n,x){let e=N(n);if(e)e.value=x==null?'':x}function ch(n,x){let e=N(n);if(e)e.checked=!!x}
+let D=document,T=0,L=0,G=0,W0={},B=[],MI=0,LP=0,PI=0,PK='',PP=0,RQ=75,TXI=0,TXIMG=0,F=x=>D.getElementById(x),N=x=>D.getElementsByName(x)[0];function tab(x){['m','p','g','c'].forEach(y=>F(y).className='p '+(x==y?'on':''));F('mb').disabled=x=='m';F('pb').disabled=x=='p';F('gb').disabled=x=='g';F('cb').disabled=x=='c';if(x=='c')lc();if(x=='g')lg();if(x=='p'){if(!L)lc();lp()}}function v(n,x){let e=N(n);if(e)e.value=x==null?'':x}function ch(n,x){let e=N(n);if(e)e.checked=!!x}
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function cc(){F('cc').textContent=(N('AppMessage').value.length||0)+'/128'}
 function wifiChanged(){return ['WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns'].some(k=>(N(k).value||'')!=(W0[k]||''))||N('WifiDhcp').checked!=!!W0.WifiDhcp}
-function fill(c){['Callsign','RigId','Companion','Repeater','Destination','QRT','TxQRT','Offset','PWR','dStarMsg','dprsMsg','BeaconInterval','Suffix','aprsSymbol','WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns','BatteryChargeCurrentMa','VbusCurrentLimitMa','LowBatteryWarnPercent','LowBatteryShutdownPercent'].forEach(k=>v(k,c[k]));v('WifiPassword','');N('WifiPassword').placeholder=c.WifiPasswordSet?'leave blank to keep current':'not set';v('BatteryProfile',c.BatteryProfile||'no-charge');v('BatteryChargeVoltageMv',c.BatteryChargeVoltageMv||4200);ch('useFastData',c.useFastData);ch('useFastGPS',c.useFastGPS);ch('WifiDhcp',c.WifiDhcp!==false);ch('BatteryChargingEnabled',c.BatteryChargingEnabled);F('ps').textContent=(c.PowerStatus||'')+(c.PowerChargerEnabled?' charger enabled':(c.PowerDisableReason?' charger off: '+c.PowerDisableReason:''));W0={WifiMode:c.WifiMode||'ap',WifiSsid:c.WifiSsid||'',WifiSecurity:c.WifiSecurity||'wpa2',WifiDhcp:c.WifiDhcp!==false,WifiStaticIp:c.WifiStaticIp||'',WifiGateway:c.WifiGateway||'',WifiSubnet:c.WifiSubnet||'255.255.255.0',WifiDns:c.WifiDns||''};if(!T){v('DestinationCallsign',c.Companion||'CQCQCQ')}}async function lc(){let r=await fetch('/api/config');fill(await r.json());L=1}
+function fill(c){['Callsign','RigId','Companion','Repeater','Destination','QRT','TxQRT','Offset','PWR','dStarMsg','dprsMsg','BeaconInterval','Suffix','aprsSymbol','WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns','BatteryChargeCurrentMa','VbusCurrentLimitMa','LowBatteryWarnPercent','LowBatteryShutdownPercent'].forEach(k=>v(k,c[k]));v('WifiPassword','');N('WifiPassword').placeholder=c.WifiPasswordSet?'leave blank to keep current':'not set';v('BatteryProfile',c.BatteryProfile||'no-charge');v('BatteryChargeVoltageMv',c.BatteryChargeVoltageMv||4200);ch('useFastData',c.useFastData);ch('useFastGPS',c.useFastGPS);ch('WifiDhcp',c.WifiDhcp!==false);ch('BatteryChargingEnabled',c.BatteryChargingEnabled);F('ps').textContent=(c.PowerStatus||'')+(c.PowerChargerEnabled?' charger enabled':(c.PowerDisableReason?' charger off: '+c.PowerDisableReason:''));W0={WifiMode:c.WifiMode||'ap',WifiSsid:c.WifiSsid||'',WifiSecurity:c.WifiSecurity||'wpa2',WifiDhcp:c.WifiDhcp!==false,WifiStaticIp:c.WifiStaticIp||'',WifiGateway:c.WifiGateway||'',WifiSubnet:c.WifiSubnet||'255.255.255.0',WifiDns:c.WifiDns||''};if(!T){v('DestinationCallsign',c.Companion||'CQCQCQ')}v('PictureDestination',c.Companion||'CQCQCQ')}async function lc(){let r=await fetch('/api/config');fill(await r.json());L=1}
 function fg(g){ch('UseManualLocation',g.UseManualLocation);v('ManualLatitude',g.ManualLatitude);v('ManualLongitude',g.ManualLongitude);v('ManualAltitudeFeet',g.ManualAltitudeFeet);F('gs').textContent='Active '+(g.ActiveLocationSource||'none')+': '+(g.ActiveLatitude||'0')+', '+(g.ActiveLongitude||'0')+' alt '+(g.ActiveAltitudeFeet||0)+' ft\nGPS sats '+(g.Satellites||0)+' HDOP '+(g.HDOP||'?')+' fix '+(g.GpsLocationValid?'yes':'no')+' age '+(g.GpsLocationAgeMs||-1)+' ms\nUTC '+((g.UtcDate||'')+' '+(g.UtcTime||'')).trim()+'\nNMEA chars '+(g.CharsProcessed||0)+' sentences '+(g.SentencesWithFix||0)+' bad '+(g.FailedChecksum||0)}
 async function lg(){let r=await fetch('/api/gps');fg(await r.json());G=1}
+function uh(s){let a=new Uint8Array((s||'').length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(s.substr(i*2,2),16);return a}function hx(a){let h='0123456789ABCDEF',s='';for(let i=0;i<a.length;i++)s+=h[a[i]>>4]+h[a[i]&15];return s}
+const JZ=[0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63],JY=[16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99],JC=[17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99],BDY=[0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0],VDY=[0,1,2,3,4,5,6,7,8,9,10,11],BAY=[0,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125],VAY=[1,2,3,0,4,17,5,18,33,49,65,6,19,81,97,7,34,113,20,50,129,145,161,8,35,66,177,193,21,82,209,240,36,51,98,114,130,9,10,22,23,24,25,26,37,38,39,40,41,42,52,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,225,226,227,228,229,230,231,232,233,234,241,242,243,244,245,246,247,248,249,250],BDC=[0,0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0],VDC=[0,1,2,3,4,5,6,7,8,9,10,11],BAC=[0,0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,119],VAC=[0,1,2,3,17,4,5,33,49,6,18,65,81,7,97,113,19,34,50,129,8,20,66,145,161,177,193,9,35,51,82,240,21,98,114,209,10,22,36,52,225,37,241,23,24,25,26,38,39,40,41,42,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,130,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,226,227,228,229,230,231,232,233,234,242,243,244,245,246,247,248,249,250];
+function jq(q){q=Math.max(1,Math.min(100,Math.round(q)));let s=q<50?Math.floor(5000/q):200-q*2,f=a=>a.map(v=>Math.max(1,Math.min(255,Math.floor((v*s+50)/100))));return[f(JY),f(JC)]}
+function jht(b,v){let h={},c=0,k=0;for(let i=1;i<=16;i++){for(let j=0;j<b[i];j++)h[v[k++]]=[c++,i];c<<=1}return h}
+const HDY=jht(BDY,VDY),HAY=jht(BAY,VAY),HDC=jht(BDC,VDC),HAC=jht(BAC,VAC);
+function jseg(a,m,d){a.push(255,m,(d.length+2)>>8,(d.length+2)&255,...d)}function jdht(a,tc,th,b,v){jseg(a,196,[(tc<<4)|th,...b.slice(1),...v])}
+function jhead(q){let z=jq(q),y=z[0],c=z[1],a=[255,216];jseg(a,224,[74,70,73,70,0,1,1,0,0,1,0,1,0,0]);jseg(a,219,[0,...JZ.map(i=>y[i])]);jseg(a,219,[1,...JZ.map(i=>c[i])]);jseg(a,192,[8,0,16,0,16,3,1,34,0,2,17,1,3,17,1]);jdht(a,0,0,BDY,VDY);jdht(a,1,0,BAY,VAY);jdht(a,0,1,BDC,VDC);jdht(a,1,1,BAC,VAC);jseg(a,218,[3,1,0,2,17,3,17,0,63,0]);return new Uint8Array(a)}
+function jbw(){return{a:[],b:0,n:0,w:function(c,l){for(let i=l-1;i>=0;i--){this.b=(this.b<<1)|((c>>i)&1);if(++this.n==8){this.a.push(this.b);if(this.b==255)this.a.push(0);this.b=0;this.n=0}}},f:function(){if(this.n){this.b=(this.b<<(8-this.n))|((1<<(8-this.n))-1);this.a.push(this.b);if(this.b==255)this.a.push(0)}return new Uint8Array(this.a)}}}
+let JCO=[];for(let u=0;u<8;u++){JCO[u]=[];for(let x=0;x<8;x++)JCO[u][x]=Math.cos(((2*x+1)*u*Math.PI)/16)}
+function jdct(s,q){let o=new Array(64);for(let v=0;v<8;v++)for(let u=0;u<8;u++){let m=0;for(let y=0;y<8;y++)for(let x=0;x<8;x++)m+=(s[y*8+x]-128)*JCO[u][x]*JCO[v][y];let cu=u?1:.70710678118,cv=v?1:.70710678118;o[v*8+u]=Math.round(.25*cu*cv*m/q[v*8+u])}return o}
+function jcat(v){let a=Math.abs(v),n=0;while(a){n++;a>>=1}return n}function jamb(v,n){return v>=0?v:(1<<n)+v-1}
+function jeb(co,dc,hd,ha,bw){let d=co[0]-dc,n=jcat(d),h=hd[n];bw.w(h[0],h[1]);if(n)bw.w(jamb(d,n),n);let z=0;for(let i=1;i<64;i++){let v=co[JZ[i]];if(v==0){z++;continue}while(z>15){h=ha[240];bw.w(h[0],h[1]);z-=16}n=jcat(v);h=ha[z*16+n];bw.w(h[0],h[1]);bw.w(jamb(v,n),n);z=0}if(z){h=ha[0];bw.w(h[0],h[1])}return co[0]}
+function jscan(img,q){let z=jq(q),Y=new Array(256),CB=new Array(64),CR=new Array(64),Cb=new Array(256),Cr=new Array(256);for(let i=0,p=0;i<256;i++,p+=4){let r=img[p],g=img[p+1],b=img[p+2];Y[i]=.299*r+.587*g+.114*b;Cb[i]=-.168736*r-.331264*g+.5*b+128;Cr[i]=.5*r-.418688*g-.081312*b+128}for(let y=0;y<8;y++)for(let x=0;x<8;x++){let p=(y*2)*16+x*2;CB[y*8+x]=(Cb[p]+Cb[p+1]+Cb[p+16]+Cb[p+17])*.25;CR[y*8+x]=(Cr[p]+Cr[p+1]+Cr[p+16]+Cr[p+17])*.25}let bw=jbw(),dy=0,dc1=0,dc2=0,blk=new Array(64),pos=[[0,0],[8,0],[0,8],[8,8]];for(let k=0;k<4;k++){let ox=pos[k][0],oy=pos[k][1];for(let y=0;y<8;y++)for(let x=0;x<8;x++)blk[y*8+x]=Y[(oy+y)*16+ox+x];dy=jeb(jdct(blk,z[0]),dy,HDY,HAY,bw)}dc1=jeb(jdct(CB,z[1]),dc1,HDC,HAC,bw);dc2=jeb(jdct(CR,z[1]),dc2,HDC,HAC,bw);return bw.f()}
+let JH={};function jh(q){q=Math.max(1,Math.min(100,parseInt(q||75)));return JH[q]||(JH[q]=jhead(q))}
+async function dt(t){try{let bl=new Blob([jh(RQ),uh(t.hex),new Uint8Array([255,217])],{type:'image/jpeg'}),bm=await createImageBitmap(bl),c=F('prx');c.getContext('2d').drawImage(bm,t.x*16,t.y*16,16,16);if(bm.close)bm.close()}catch(e){}}
+function rq(r){let o=r&7;return o==0?25:(o==1?50:75)}
+function rp(m){let cv=F('prx'),c=cv.getContext('2d'),w=m.width||320,h=m.height||240;if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h;if(!m.enabled){F('pm').textContent='Picture PSRAM unavailable';return}RQ=m.quality||rq(m.record||10);let k=[m.source,m.destination,m.sequence,m.record,w,h].join('|');if(k!=PK){PK=k;PI=0;c.fillStyle='#eee';c.fillRect(0,0,w,h)}let pct=m.tileCount?Math.round(100*(m.receivedTiles||0)/m.tileCount):0;F('pbar').firstChild.style.width=pct+'%';F('pm').textContent='From: '+(m.source||'')+'  To: '+(m.destination||'')+'  '+(m.utc||'')+'\nPicture '+(m.sequence||0)+' record '+(m.record||0)+' '+w+'x'+h+' q'+RQ+' tiles '+(m.receivedTiles||0)+'/'+(m.tileCount||0)+' '+pct+'%\nmessage: '+(m.message||'')+'\ngps: '+(m.gps||'')+(m.metadata?'\nmetadata: '+m.metadata:'')+'\nrx frames '+(m.frameCount||0)+', meta '+(m.metadataCount||0)+', bad '+(m.rejectedCount||0)+', tx '+(m.txTileCount||0)}
+async function lp(){if(PP)return;PP=1;try{let m=await (await fetch('/api/picture')).json();rp(m);let loops=0;while(m.enabled&&(m.newestTileUpdateId||0)>PI&&loops++<8){let t=await (await fetch('/api/picture/tiles?after='+PI+'&limit='+(m.tileBatchDefaultLimit||16))).json();for(let z of (t.tiles||[]))await dt(z);PI=t.nextAfter||PI;if(!t.hasMore)break}}catch(e){}PP=0}
+function ps(){let s=N('PictureSize').value||'320x240',q=parseInt(N('PictureQuality').value||75),o=q==25?0:(q==50?1:2),r=0,w=320,h=240,ty=15;if(s=='160x120'){w=160;h=128;ty=8;r=o}else if(s=='640x480'){w=640;h=480;ty=30;r=16+o}else{r=8+o}return{s,w,h,tx:w/16,ty,record:r,quality:q}}
+function fit(img){let P=ps(),c=F('ptx'),x=c.getContext('2d');c.width=P.w;c.height=P.h;x.fillStyle='#fff';x.fillRect(0,0,P.w,P.h);let s=Math.min(P.w/img.width,P.h/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(P.w-w)/2,(P.h-h)/2,w,h);TXI=1}
+F('pfile').onchange=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;let im=new Image;im.onload=()=>{TXIMG=im;fit(im);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f)}
+async function tileScan(sx,sy,q,max){let x=F('ptx').getContext('2d');for(let qq=q;qq>=25;qq-=10){let sc=jscan(x.getImageData(sx,sy,16,16).data,qq);if(sc.length<=max)return sc;await new Promise(r=>setTimeout(r,0))}throw Error('tile too large')}
+function dm(v,w,n){let a=Math.abs(v),d=Math.floor(a),m=(a-d)*60;return String(d).padStart(w,'0')+m.toFixed(2).padStart(5,'0')+(v>=0?n[0]:n[1])}
+function dprs(g,call){let la=parseFloat(g.GpsLatitude),lo=parseFloat(g.GpsLongitude);if(!g.GpsLocationValid||!isFinite(la)||!isFinite(lo))return'';return(call||'N0CALL')+'>API31,DSTAR*:!'+dm(la,2,'NS')+'/'+dm(lo,3,'EW')+'>/RS-MS1A TX Picture'}
+async function picGps(){if(!N('PictureUseGps').checked)return'';let g=await (await fetch('/api/gps')).json();if(!L)await lc();return dprs(g,N('Callsign').value||'N0CALL')}
+async function postTile(fd){let rs=await fetch('/api/picture/tx',{method:'POST',body:fd}),j={};try{j=await rs.json()}catch(z){}if(!rs.ok)throw Error(j.error||'stage failed');return j}
+async function stx(e){e.preventDefault();let st=F('pts'),bt=F('psb');if(!TXI){st.textContent='choose an image';return}bt.disabled=true;let sent=0;try{let P=ps();if(P.record==null||P.w%16||P.h%16)throw Error('picture size not supported yet');let m=await (await fetch('/api/picture')).json(),max=m.maxTilePayloadBytes||1450,q=P.quality,gps=await picGps(),total=P.tx*P.ty;let cr=await fetch('/api/picture/tx/clear',{method:'POST'});if(!cr.ok)throw Error('radio busy');for(let y=0;y<P.ty;y++)for(let x=0;x<P.tx;x++){st.textContent='staging tile '+(sent+1)+'/'+total;let scan=await tileScan(x*16,y*16,q,max),fd=new URLSearchParams;fd.set('DestinationCallsign',N('PictureDestination').value||'CQCQCQ');fd.set('PictureNumber',N('PictureNumber').value||68);fd.set('Record',P.record);fd.set('X',x);fd.set('Y',y);fd.set('TileHex',hx(scan));fd.set('UseFastData','true');fd.set('StageOnly','true');fd.set('Message',N('PictureMessage').value||'');fd.set('Gps',gps);await postTile(fd);sent++}st.textContent='transmitting '+sent+' tiles';let sr=await fetch('/api/picture/tx/start',{method:'POST'}),sj={};try{sj=await sr.json()}catch(z){}if(!sr.ok)throw Error(sj.error||'start failed');st.textContent='transmitting picture '+(N('PictureNumber').value||68)}catch(ex){st.textContent='stopped: '+ex.message}bt.disabled=false}
+F('pf').onsubmit=stx;N('PictureSize').onchange=()=>{if(TXIMG)fit(TXIMG)};
 function cu(){return '/api/chat?after='+MI}function mt(e){let t=e.t?e.t+' - ':'';let s=e.status&&e.status!='queued'?' '+e.status:'';return t+(e.dir=='tx'?'To: ':'From: ')+(e.call||'')+s}
 function rc(m){if((m.NewestChatId||0)<MI){MI=0;B=[];return}let b=F('cl'),stick=b.scrollHeight-b.scrollTop-b.clientHeight<28,a=m.LastAppReceivedMillis?Math.max(0,Math.round(((m.NowMillis||0)-m.LastAppReceivedMillis)/1000))+'s ago':'none',rows=m.entries||[];if((m.AfterId||0)==0)B=[];rows.forEach(e=>{if(e.id>MI)MI=e.id;B.push(e)});let max=m.ChatCapacity||256;if(B.length>max)B=B.slice(B.length-max);b.innerHTML=B.length?B.map(e=>'<div class="b '+(e.dir=='tx'?'txm':'rxm')+'"><div class=meta>'+E(mt(e))+'</div><div>'+E(e.text||'')+'</div></div>').join(''):'<div class=empty>No messages</div>';if(stick)b.scrollTop=b.scrollHeight;let raw=m.AppDataRxLastRaw?('\nlast raw '+(m.AppDataRxLastKind||'?')+': '+m.AppDataRxLastRaw):'';F('rt').textContent='RX '+(m.RXFrequency||'?')+' / TX '+(m.TXFrequency||'?')+' MHz '+(m.Duplex?'duplex':'simplex')+', max '+(m.MaxChars||128)+' chars\nlast text '+a+', msg '+(m.AppReceivedCount||0)+', raw '+(m.AppDataRxLineCount||0)+', other '+(m.AppDataRxNonTextLineCount||0)+', bad '+(m.AppDataRxRejectedLineCount||0)+', ignored '+(m.AppDataRxIgnoredLineCount||0)+', pending '+(m.AppDataRxPendingLen||0)+raw;if(!T)v('DestinationCallsign',m.DestinationCallsign||'CQCQCQ');cc()}
 async function lm(){if(LP)return;LP=1;try{let r=await fetch(cu());rc(await r.json())}catch(e){}LP=0}
 async function post(f,u,s){F(s).textContent='working';let r=await fetch(u,{method:'POST',body:new URLSearchParams(new FormData(F(f)))}),j={};try{j=await r.json()}catch(e){}F(s).textContent=r.ok?(j.queued===false?'not queued':'ok'):'failed';return j}F('mf').onsubmit=async e=>{e.preventDefault();let ta=N('AppMessage'),st=F('ms'),btn=F('sb');if(!ta.value.trim()){st.textContent='empty';return}btn.disabled=true;st.textContent='sending';try{let r=await fetch(cu(),{method:'POST',body:new URLSearchParams(new FormData(F('mf')))}),j={};try{j=await r.json()}catch(x){}if(r.ok&&j.queued){ta.value='';T=0;st.textContent=''}else st.textContent=j.error||'not sent';if(j.entries)rc(j);else lm()}catch(x){st.textContent='failed'}btn.disabled=false;cc()};F('cf').onsubmit=async e=>{e.preventDefault();if(!L)await lc();let wc=wifiChanged(),j=await post('cf','/api/config','cs');if(j.Callsign)fill(j);if(wc)F('cs').textContent='saved; reboot to apply WiFi'};F('gf').onsubmit=async e=>{e.preventDefault();let fd=new FormData(F('gf'));fd.set('UseManualLocation',N('UseManualLocation').checked?'true':'false');F('gpss').textContent='saving';let r=await fetch('/api/gps',{method:'POST',body:new URLSearchParams(fd)});F('gpss').textContent=r.ok?'saved':'save failed';fg(await r.json())};F('mf').oninput=()=>{T=1;cc()};N('AppMessage').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();F('mf').requestSubmit()}};async function tt(){await fetch('/api/testtx',{method:'POST'});F('cs').textContent='TX requested'}tab('m');lm();setInterval(lm,1000);setInterval(()=>{if(F('g').className.indexOf('on')>0)lg()},5000);
+setInterval(()=>{if(F('p').className.indexOf('on')>0)lp()},1500);
 </script></body></html>)HTML";
 
 static constexpr uint16_t RX_SCREEN_TIMEOUT_SECONDS{10};
@@ -82,7 +113,9 @@ bool m_isRxOrTxActive{false};
 static constexpr uint QUEUE_SIZE{160};
 QueueHandle_t txQueue;
 static constexpr uint16_t RSMS1A_WEB_TEXT_MAX{128};
-static constexpr uint16_t RSMS1A_RX_BUFFER_SIZE{512};
+static constexpr uint16_t RSMS1A_RX_TEXT_BUFFER_SIZE{512};
+static constexpr uint16_t RSMS1A_RX_LINE_FALLBACK_SIZE{512};
+static constexpr uint16_t RSMS1A_RX_LINE_PSRAM_SIZE{4096};
 static constexpr uint8_t RSMS1A_RX_HISTORY_COUNT{12};
 static constexpr uint16_t RSMS1A_RX_HISTORY_LINE_SIZE{176};
 static constexpr uint16_t RSMS1A_CHAT_HISTORY_FALLBACK_COUNT{8};
@@ -95,19 +128,90 @@ static constexpr uint8_t RSMS1A_WEB_TX_DEFAULT_LEAD_FILL_FRAMES{0};
 static constexpr uint8_t RSMS1A_WEB_TX_DEFAULT_TRAIL_FILL_FRAMES{0};
 static constexpr uint8_t RSMS1A_WEB_TX_MAX_FILL_FRAMES{64};
 static constexpr uint16_t RSMS1A_RX_LINE_IDLE_TIMEOUT_MS{750};
+static constexpr uint16_t PICTURE_MAX_TILES{1200};
+static constexpr uint16_t PICTURE_TILE_SLOT_BYTES{1536};
+static constexpr uint16_t PICTURE_PARSE_BUFFER_SIZE{2048};
+static constexpr uint16_t PICTURE_TX_FRAME_BUFFER_SIZE{4096};
+static constexpr uint16_t PICTURE_TX_JPEG_MAX_BYTES{1450};
+static constexpr uint8_t PICTURE_TILE_RESPONSE_DEFAULT_LIMIT{16};
+static constexpr uint8_t PICTURE_TILE_RESPONSE_MAX_LIMIT{24};
+static constexpr uint16_t PICTURE_RX_LINE_IDLE_TIMEOUT_MS{5000};
+static constexpr size_t PICTURE_TX_STREAM_BUFFER_SIZE{262144};
 // Conservative firmware lockout: do not use the T-Beam as a recovery charger
 // for a deeply discharged LiPo/Li-ion cell.
 static constexpr uint16_t LIPO_CHARGE_MIN_MV{3000};
 static constexpr uint16_t LIPO_CHARGE_MAX_MV{4250};
-char m_rsMs1aRxRaw[RSMS1A_RX_BUFFER_SIZE]{0};
-char m_rsMs1aRxText[RSMS1A_RX_BUFFER_SIZE]{0};
-char m_rsMs1aRxLine[RSMS1A_RX_BUFFER_SIZE]{0};
+struct PictureTileMeta
+{
+    uint16_t length{0};
+    uint32_t updateId{0};
+    uint8_t checksum{0};
+};
+
+struct PictureStore
+{
+    bool available{false};
+    bool inPsram{false};
+    uint8_t sequence{0};
+    uint8_t record{0};
+    uint16_t width{0};
+    uint16_t height{0};
+    uint8_t tilesX{0};
+    uint8_t tilesY{0};
+    uint16_t tileCount{0};
+    uint16_t receivedTiles{0};
+    uint32_t newestTileUpdateId{0};
+    uint32_t frameCount{0};
+    uint32_t metadataCount{0};
+    uint32_t rejectedCount{0};
+    uint32_t controlMismatchCount{0};
+    uint32_t oversizedCount{0};
+    uint32_t firstMillis{0};
+    uint32_t lastMillis{0};
+    char source[9]{0};
+    char destination[9]{0};
+    char utc[10]{0};
+    char message[82]{0};
+    char gps[70]{0};
+    char metadata[80]{0};
+    char lastError[40]{0};
+};
+
+char m_rsMs1aRxRaw[RSMS1A_RX_TEXT_BUFFER_SIZE]{0};
+char m_rsMs1aRxText[RSMS1A_RX_TEXT_BUFFER_SIZE]{0};
+char m_rsMs1aRxLineFallback[RSMS1A_RX_LINE_FALLBACK_SIZE]{0};
+char* m_rsMs1aRxLine{m_rsMs1aRxLineFallback};
+size_t m_rsMs1aRxLineCapacity{sizeof(m_rsMs1aRxLineFallback)};
 char m_rsMs1aRxSource[9]{0};
 char m_rsMs1aRxControl[7]{"001100"};
 char m_lastRxCallsign[9]{0};
 char m_rsMs1aRxHistory[RSMS1A_RX_HISTORY_COUNT][RSMS1A_RX_HISTORY_LINE_SIZE]{};
 char m_rsMs1aTxText[RSMS1A_WEB_TEXT_MAX + 1]{0};
 uint8_t m_rsMs1aTxBuffer[RSMS1A_WEB_TEXT_MAX * 2 + 96]{0};
+uint8_t* m_pictureParseBuffer{nullptr};
+uint8_t* m_pictureTxFrameBuffer{nullptr};
+uint8_t* m_pictureTxStreamBuffer{nullptr};
+uint8_t* m_pictureTileStorage{nullptr};
+PictureTileMeta* m_pictureTileMeta{nullptr};
+PictureStore m_pictureRx{};
+char m_pictureRxPendingMessage[82]{0};
+uint8_t m_pictureRxPendingMessageNumber{0};
+bool m_pictureRxPendingMessageValid{false};
+char m_pictureTxMessage[82]{0};
+char m_pictureTxGps[96]{0};
+uint32_t m_pictureTxTileCount{0};
+uint32_t m_pictureTxRejectedCount{0};
+uint32_t m_pictureTxLastMillis{0};
+uint32_t m_pictureTxStreamLength{0};
+uint32_t m_pictureTxStreamOffset{0};
+uint32_t m_pictureTxStreamStartedMillis{0};
+uint32_t m_pictureTxStreamCompletedMillis{0};
+uint16_t m_pictureTxStreamTileCount{0};
+uint8_t m_pictureTxStreamSequence{0};
+bool m_pictureTxStreamActive{false};
+bool m_pictureTxStreamFast{true};
+bool m_pictureTxStreamTailQueued{false};
+char m_pictureTxStreamError[40]{0};
 char m_appDataRxLastEscapedFallback[RSMS1A_DEBUG_ESCAPED_FALLBACK_SIZE]{0};
 char m_appDataRxLastHexFallback[RSMS1A_DEBUG_HEX_FALLBACK_SIZE]{0};
 char m_appDataRxLastKind[18]{0};
@@ -141,6 +245,8 @@ uint32_t m_appDataRxLineCount{0};
 uint32_t m_appDataRxRejectedLineCount{0};
 uint32_t m_appDataRxIgnoredLineCount{0};
 uint32_t m_appDataRxNonTextLineCount{0};
+uint32_t m_appDataRxPreambleByteCount{0};
+uint32_t m_appDataRxResyncCount{0};
 uint32_t m_lastAppDataRxByteMillis{0};
 uint32_t m_lastAnyAppDataRxMillis{0};
 
@@ -589,7 +695,7 @@ void copyStringToBuffer(char* dest, size_t destSize, const String& value)
 String printableAppData(const char* raw)
 {
     String out;
-    for(size_t i = 0; raw[i] != '\0' && out.length() < RSMS1A_RX_BUFFER_SIZE - 1; i++)
+    for(size_t i = 0; raw[i] != '\0' && out.length() < RSMS1A_RX_TEXT_BUFFER_SIZE - 1; i++)
     {
         uint8_t ch = static_cast<uint8_t>(raw[i]);
         if(ch >= 0x20 && ch <= 0x7E)
@@ -673,6 +779,55 @@ bool isHexDigitChar(char ch)
     return (ch >= '0' && ch <= '9') ||
            (ch >= 'A' && ch <= 'F') ||
            (ch >= 'a' && ch <= 'f');
+}
+
+uint8_t hexDigitValue(char ch)
+{
+    if(ch >= '0' && ch <= '9')
+    {
+        return ch - '0';
+    }
+    if(ch >= 'A' && ch <= 'F')
+    {
+        return ch - 'A' + 10;
+    }
+    if(ch >= 'a' && ch <= 'f')
+    {
+        return ch - 'a' + 10;
+    }
+    return 0;
+}
+
+bool decodeHexToBuffer(const String& hex, uint8_t* output, size_t capacity, size_t& outputLength)
+{
+    outputLength = 0;
+    size_t nibbleCount{0};
+    for(size_t i = 0; i < static_cast<size_t>(hex.length()); i++)
+    {
+        char ch = hex[i];
+        if(ch == ' ' || ch == '\r' || ch == '\n' || ch == '\t')
+        {
+            continue;
+        }
+        if(!isHexDigitChar(ch))
+        {
+            return false;
+        }
+        if((nibbleCount & 1) == 0)
+        {
+            if(outputLength >= capacity)
+            {
+                return false;
+            }
+            output[outputLength] = hexDigitValue(ch) << 4;
+        }
+        else
+        {
+            output[outputLength++] |= hexDigitValue(ch);
+        }
+        nibbleCount++;
+    }
+    return (nibbleCount & 1) == 0;
 }
 
 String gpsUtcTimestamp()
@@ -805,6 +960,262 @@ String callsignFromHeader(const uint8_t* field)
     return value;
 }
 
+bool currentRxLineLooksLikePicture()
+{
+    static const char prefix[] = "$$Pic,";
+    size_t prefixLength = sizeof(prefix) - 1;
+    if(m_rsMs1aRxLinePos < prefixLength)
+    {
+        return false;
+    }
+    return memcmp(m_rsMs1aRxLine, prefix, prefixLength) == 0;
+}
+
+uint8_t* pictureTileSlot(uint16_t tileIndex)
+{
+    if(m_pictureTileStorage == nullptr || tileIndex >= PICTURE_MAX_TILES)
+    {
+        return nullptr;
+    }
+    return m_pictureTileStorage + static_cast<size_t>(tileIndex) * PICTURE_TILE_SLOT_BYTES;
+}
+
+void clearPictureTiles()
+{
+    if(m_pictureTileMeta != nullptr)
+    {
+        memset(m_pictureTileMeta, 0, sizeof(PictureTileMeta) * PICTURE_MAX_TILES);
+    }
+}
+
+void resetPictureRxFor(const rsms1::PictureTileFrame& frame, const rsms1::PictureGeometry& geometry)
+{
+    clearPictureTiles();
+    m_pictureRx.available = true;
+    m_pictureRx.sequence = frame.sequence;
+    m_pictureRx.record = frame.record;
+    m_pictureRx.width = geometry.width;
+    m_pictureRx.height = geometry.height;
+    m_pictureRx.tilesX = geometry.tilesX;
+    m_pictureRx.tilesY = geometry.tilesY;
+    m_pictureRx.tileCount = geometry.tileCount;
+    m_pictureRx.receivedTiles = 0;
+    m_pictureRx.newestTileUpdateId = 0;
+    m_pictureRx.frameCount = 0;
+    m_pictureRx.metadataCount = 0;
+    m_pictureRx.controlMismatchCount = 0;
+    m_pictureRx.firstMillis = millis();
+    m_pictureRx.lastMillis = millis();
+    copyStringToBuffer(m_pictureRx.source, sizeof(m_pictureRx.source), frame.source);
+    copyStringToBuffer(m_pictureRx.destination, sizeof(m_pictureRx.destination), frame.destination);
+    copyStringToBuffer(m_pictureRx.utc, sizeof(m_pictureRx.utc), gpsUtcTimestamp());
+    if(m_pictureRxPendingMessageValid && m_pictureRxPendingMessageNumber == frame.sequence)
+    {
+        copyStringToBuffer(m_pictureRx.message, sizeof(m_pictureRx.message), String(m_pictureRxPendingMessage));
+        m_pictureRxPendingMessageValid = false;
+        m_pictureRxPendingMessage[0] = '\0';
+    }
+    else
+    {
+        m_pictureRx.message[0] = '\0';
+    }
+    m_pictureRx.gps[0] = '\0';
+    m_pictureRx.metadata[0] = '\0';
+    m_pictureRx.lastError[0] = '\0';
+}
+
+bool pictureFrameStartsNewImage(const rsms1::PictureTileFrame& frame, const rsms1::PictureGeometry& geometry)
+{
+    if(!m_pictureRx.available)
+    {
+        return true;
+    }
+    return m_pictureRx.sequence != frame.sequence ||
+           m_pictureRx.record != frame.record ||
+           m_pictureRx.tilesX != geometry.tilesX ||
+           m_pictureRx.tilesY != geometry.tilesY ||
+           strncmp(m_pictureRx.source, frame.source.c_str(), sizeof(m_pictureRx.source)) != 0 ||
+           strncmp(m_pictureRx.destination, frame.destination.c_str(), sizeof(m_pictureRx.destination)) != 0;
+}
+
+bool storePictureTile(const rsms1::PictureTileFrame& frame, String& error)
+{
+    if(m_pictureTileMeta == nullptr || m_pictureTileStorage == nullptr)
+    {
+        error = "picture-storage-missing";
+        return false;
+    }
+    rsms1::PictureGeometry geometry;
+    if(!rsms1::pictureGeometryForRecord(frame.record, geometry))
+    {
+        error = "bad-picture-record";
+        return false;
+    }
+    if(frame.jpegLength > PICTURE_TILE_SLOT_BYTES)
+    {
+        m_pictureRx.oversizedCount++;
+        error = "picture-tile-too-large";
+        return false;
+    }
+    if(pictureFrameStartsNewImage(frame, geometry))
+    {
+        resetPictureRxFor(frame, geometry);
+    }
+
+    uint16_t tileIndex = frame.y * m_pictureRx.tilesX + frame.x;
+    if(tileIndex >= m_pictureRx.tileCount || tileIndex >= PICTURE_MAX_TILES)
+    {
+        error = "bad-picture-index";
+        return false;
+    }
+    uint8_t* slot = pictureTileSlot(tileIndex);
+    if(slot == nullptr)
+    {
+        error = "picture-slot-missing";
+        return false;
+    }
+    PictureTileMeta& meta = m_pictureTileMeta[tileIndex];
+    if(meta.length == 0)
+    {
+        m_pictureRx.receivedTiles++;
+    }
+    memcpy(slot, frame.jpeg, frame.jpegLength);
+    meta.length = frame.jpegLength;
+    meta.checksum = rsms1::pictureTileChecksum(frame.record, frame.x, frame.y, frame.jpeg, frame.jpegLength);
+    meta.updateId = ++m_pictureRx.newestTileUpdateId;
+    m_pictureRx.frameCount++;
+    m_pictureRx.lastMillis = millis();
+    if(m_pictureRx.utc[0] == '\0')
+    {
+        copyStringToBuffer(m_pictureRx.utc, sizeof(m_pictureRx.utc), gpsUtcTimestamp());
+    }
+    return true;
+}
+
+bool storePictureMetadata(const rsms1::PictureRawFrame& frame)
+{
+    if(frame.record != 0x60)
+    {
+        return false;
+    }
+
+    if(!m_pictureRx.available || m_pictureRx.sequence != frame.sequence ||
+       strncmp(m_pictureRx.source, frame.source.c_str(), sizeof(m_pictureRx.source)) != 0 ||
+       strncmp(m_pictureRx.destination, frame.destination.c_str(), sizeof(m_pictureRx.destination)) != 0)
+    {
+        m_pictureRx.available = true;
+        m_pictureRx.sequence = frame.sequence;
+        m_pictureRx.record = frame.record;
+        m_pictureRx.width = 0;
+        m_pictureRx.height = 0;
+        m_pictureRx.tilesX = 0;
+        m_pictureRx.tilesY = 0;
+        m_pictureRx.tileCount = 0;
+        m_pictureRx.receivedTiles = 0;
+        m_pictureRx.newestTileUpdateId = 0;
+        m_pictureRx.firstMillis = millis();
+        copyStringToBuffer(m_pictureRx.source, sizeof(m_pictureRx.source), frame.source);
+        copyStringToBuffer(m_pictureRx.destination, sizeof(m_pictureRx.destination), frame.destination);
+        copyStringToBuffer(m_pictureRx.utc, sizeof(m_pictureRx.utc), gpsUtcTimestamp());
+        m_pictureRx.message[0] = '\0';
+        m_pictureRx.gps[0] = '\0';
+    }
+
+    m_pictureRx.metadataCount++;
+    if(!frame.validControl)
+    {
+        m_pictureRx.controlMismatchCount++;
+    }
+    m_pictureRx.lastMillis = millis();
+    if(m_pictureRx.utc[0] == '\0')
+    {
+        copyStringToBuffer(m_pictureRx.utc, sizeof(m_pictureRx.utc), gpsUtcTimestamp());
+    }
+
+    char metadata[80];
+    size_t pos{0};
+    metadata[0] = '\0';
+    for(size_t i = 0; i < frame.payloadLength && pos + 2 < sizeof(metadata); i++)
+    {
+        if(i > 0 && pos + 1 < sizeof(metadata))
+        {
+            metadata[pos++] = ' ';
+        }
+        metadata[pos++] = hexNibble(frame.payload[i] >> 4);
+        metadata[pos++] = hexNibble(frame.payload[i]);
+        metadata[pos] = '\0';
+    }
+    copyStringToBuffer(m_pictureRx.metadata, sizeof(m_pictureRx.metadata), String(metadata));
+    return true;
+}
+
+void handlePictureRxFrame(const char* raw, uint16_t length)
+{
+    m_appDataRxNonTextLineCount++;
+    if(m_pictureParseBuffer == nullptr)
+    {
+        m_pictureRx.rejectedCount++;
+        copyStringToBuffer(m_appDataRxLastKind, sizeof(m_appDataRxLastKind), "picture-disabled");
+        copyStringToBuffer(m_pictureRx.lastError, sizeof(m_pictureRx.lastError), "picture-disabled");
+        Serial.println("[picture-rx] rejected: no PSRAM parse buffer");
+        return;
+    }
+
+    rsms1::PictureTileFrame frame;
+    if(!rsms1::parsePictureTileFrame(raw, length,
+                                     m_pictureParseBuffer,
+                                     PICTURE_PARSE_BUFFER_SIZE,
+                                     frame))
+    {
+        rsms1::PictureRawFrame rawFrame;
+        if(rsms1::parsePictureRawFrame(raw, length,
+                                       m_pictureParseBuffer,
+                                       PICTURE_PARSE_BUFFER_SIZE,
+                                       rawFrame) &&
+           storePictureMetadata(rawFrame))
+        {
+            copyStringToBuffer(m_appDataRxLastKind, sizeof(m_appDataRxLastKind), "rs-ms1-picture-meta");
+            Serial.printf("[picture-rx] metadata seq=%u source=%s len=%u count=%lu\n",
+                          rawFrame.sequence, rawFrame.source.c_str(),
+                          static_cast<unsigned>(rawFrame.payloadLength),
+                          static_cast<unsigned long>(m_pictureRx.metadataCount));
+            return;
+        }
+        m_pictureRx.rejectedCount++;
+        copyStringToBuffer(m_appDataRxLastKind, sizeof(m_appDataRxLastKind), "bad-picture");
+        copyStringToBuffer(m_appDataRxLastMalformedReason, sizeof(m_appDataRxLastMalformedReason), frame.error);
+        copyStringToBuffer(m_pictureRx.lastError, sizeof(m_pictureRx.lastError), frame.error);
+        Serial.printf("[picture-rx] rejected len=%u reason=%s escaped=\"%s\"\n",
+                      length, frame.error.c_str(), m_appDataRxLastEscaped);
+        return;
+    }
+
+    String error;
+    if(!storePictureTile(frame, error))
+    {
+        m_pictureRx.rejectedCount++;
+        copyStringToBuffer(m_appDataRxLastKind, sizeof(m_appDataRxLastKind), "bad-picture");
+        copyStringToBuffer(m_appDataRxLastMalformedReason, sizeof(m_appDataRxLastMalformedReason), error);
+        copyStringToBuffer(m_pictureRx.lastError, sizeof(m_pictureRx.lastError), error);
+        Serial.printf("[picture-rx] rejected seq=%u tile=%u,%u len=%u reason=%s\n",
+                      frame.sequence, frame.x, frame.y,
+                      static_cast<unsigned>(frame.jpegLength), error.c_str());
+        return;
+    }
+
+    copyStringToBuffer(m_appDataRxLastKind, sizeof(m_appDataRxLastKind), "rs-ms1-picture");
+    m_pictureRx.lastError[0] = '\0';
+    if(!frame.validControl)
+    {
+        m_pictureRx.controlMismatchCount++;
+    }
+    Serial.printf("[picture-rx] seq=%u source=%s tile=%u,%u len=%u received=%u/%u update=%lu\n",
+                  frame.sequence, frame.source.c_str(), frame.x, frame.y,
+                  static_cast<unsigned>(frame.jpegLength),
+                  m_pictureRx.receivedTiles, m_pictureRx.tileCount,
+                  static_cast<unsigned long>(m_pictureRx.newestTileUpdateId));
+}
+
 void finalizeRsMs1aRxLine()
 {
     if(m_rsMs1aRxLinePos == 0)
@@ -822,6 +1233,12 @@ void finalizeRsMs1aRxLine()
     m_rsMs1aRxLine[m_rsMs1aRxLinePos] = '\0';
     String raw = printableAppData(m_rsMs1aRxLine);
     copyStringToBuffer(m_rsMs1aRxRaw, sizeof(m_rsMs1aRxRaw), raw);
+    if(raw.startsWith("$$Pic,"))
+    {
+        handlePictureRxFrame(m_rsMs1aRxLine, m_rsMs1aRxLinePos);
+        m_rsMs1aRxLinePos = 0;
+        return;
+    }
     rsms1::TextFrame frame;
     if(!rsms1::parseTextFrame(m_rsMs1aRxLine, m_rsMs1aRxLinePos, frame))
     {
@@ -893,6 +1310,18 @@ void finalizeRsMs1aRxLine()
         control.toUpperCase();
         copyStringToBuffer(m_rsMs1aRxControl, sizeof(m_rsMs1aRxControl), control);
     }
+    if(frame.hasPictureBinding)
+    {
+        copyStringToBuffer(m_pictureRxPendingMessage, sizeof(m_pictureRxPendingMessage), text);
+        m_pictureRxPendingMessageNumber = frame.pictureNumber;
+        m_pictureRxPendingMessageValid = true;
+        if(m_pictureRx.available && m_pictureRx.sequence == frame.pictureNumber)
+        {
+            copyStringToBuffer(m_pictureRx.message, sizeof(m_pictureRx.message), text);
+        }
+        Serial.printf("[picture-rx] attached text picture=%u source=%s text=\"%s\"\n",
+                      frame.pictureNumber, source.c_str(), text.c_str());
+    }
     printRsMs1aRxDebugLine(m_rsMs1aRxLine, m_rsMs1aRxLinePos, source, control, text);
     copyStringToBuffer(m_appDataRxLastKind, sizeof(m_appDataRxLastKind), "rs-ms1-text");
     copyStringToBuffer(m_rsMs1aRxText, sizeof(m_rsMs1aRxText), text);
@@ -908,12 +1337,52 @@ void captureRsMs1aByte(uint8_t ch)
 {
     m_appDataRxByteCount++;
     m_lastAppDataRxByteMillis = millis();
-    if(ch == '\0' || ch == '\r' || ch == '\n')
+
+    if(m_rsMs1aRxLinePos == 0)
+    {
+        if(ch == '$')
+        {
+            m_rsMs1aRxLine[m_rsMs1aRxLinePos++] = static_cast<char>(ch);
+        }
+        else
+        {
+            m_appDataRxPreambleByteCount++;
+        }
+        return;
+    }
+
+    if(m_rsMs1aRxLinePos == 1)
+    {
+        if(m_rsMs1aRxLine[0] == '$' && ch == '$')
+        {
+            m_rsMs1aRxLine[m_rsMs1aRxLinePos++] = static_cast<char>(ch);
+        }
+        else
+        {
+            m_appDataRxPreambleByteCount += 2;
+            m_rsMs1aRxLinePos = 0;
+        }
+        return;
+    }
+
+    if(m_rsMs1aRxLine[m_rsMs1aRxLinePos - 1] == '$' && ch == '$')
+    {
+        m_appDataRxResyncCount++;
+        m_rsMs1aRxLine[0] = '$';
+        m_rsMs1aRxLine[1] = '$';
+        m_rsMs1aRxLinePos = 2;
+        return;
+    }
+
+    bool pictureLine = currentRxLineLooksLikePicture();
+    if((ch == '\0' && !pictureLine) ||
+       ch == '\r' ||
+       (ch == '\n' && !pictureLine))
     {
         finalizeRsMs1aRxLine();
         return;
     }
-    if(m_rsMs1aRxLinePos + 1 >= sizeof(m_rsMs1aRxLine))
+    if(m_rsMs1aRxLinePos + 1 >= m_rsMs1aRxLineCapacity)
     {
         finalizeRsMs1aRxLine();
     }
@@ -926,7 +1395,10 @@ void flushStaleRsMs1aRxLine()
     {
         return;
     }
-    if(millis() - m_lastAppDataRxByteMillis < RSMS1A_RX_LINE_IDLE_TIMEOUT_MS)
+    uint16_t timeoutMs = currentRxLineLooksLikePicture() ?
+                         PICTURE_RX_LINE_IDLE_TIMEOUT_MS :
+                         RSMS1A_RX_LINE_IDLE_TIMEOUT_MS;
+    if(millis() - m_lastAppDataRxByteMillis < timeoutMs)
     {
         return;
     }
@@ -1873,6 +2345,360 @@ bool queueRsMs1aTextMessage(String destination, String text, String payloadToMod
     return true;
 }
 
+bool buildRsMs1PictureTileFrame(String destination, uint8_t sequence, uint8_t record, uint8_t x, uint8_t y,
+                                const String& tileHex, bool useFastData,
+                                String& error, uint16_t& payloadBytes, size_t& jpegBytes)
+{
+    payloadBytes = 0;
+    jpegBytes = 0;
+    if(m_pictureParseBuffer == nullptr || m_pictureTxFrameBuffer == nullptr)
+    {
+        error = "picture-psram-missing";
+        return false;
+    }
+
+    destination.trim();
+    destination.toUpperCase();
+    if(destination.isEmpty())
+    {
+        destination = "CQCQCQ";
+    }
+    destination = destination.substring(0, 8);
+    applyConfigValue("Companion", destination, config);
+
+    if(tileHex.length() == 0 || tileHex.length() > PICTURE_TX_JPEG_MAX_BYTES * 2 + 32)
+    {
+        error = "picture-tile-hex-size";
+        return false;
+    }
+    if(!decodeHexToBuffer(tileHex, m_pictureParseBuffer, PICTURE_TX_JPEG_MAX_BYTES, jpegBytes) ||
+       jpegBytes == 0)
+    {
+        error = "bad-picture-tile-hex";
+        return false;
+    }
+
+    String sourcePayload = rsms1::payloadCallsign(config.callsign, "MYCALL");
+    String destinationPayload = rsms1::payloadCallsign(destination, "");
+    uint16_t capacity = appDataPayloadCapacityBytesFor(useFastData);
+    String control;
+    if(!rsms1::buildPictureTileFrame(sourcePayload, destinationPayload, sequence,
+                                     record, x, y,
+                                     m_pictureParseBuffer, jpegBytes,
+                                     m_pictureTxFrameBuffer,
+                                     min(static_cast<size_t>(capacity), static_cast<size_t>(PICTURE_TX_FRAME_BUFFER_SIZE)),
+                                     payloadBytes, control, error))
+    {
+        return false;
+    }
+
+    copyStringToBuffer(m_appDataTxPayloadTo, sizeof(m_appDataTxPayloadTo), destinationPayload);
+    copyStringToBuffer(m_appDataTxPayloadToMode, sizeof(m_appDataTxPayloadToMode), "picture");
+    m_appDataTxFast = useFastData;
+    m_appDataTxLen = payloadBytes;
+    bytesToEscapedBuffer(m_appDataTxEscaped, m_appDataTxEscapedSize, m_pictureTxFrameBuffer, payloadBytes);
+    bytesToHexBuffer(m_appDataTxHex, m_appDataTxHexSize, m_pictureTxFrameBuffer, payloadBytes);
+    Serial.printf("[picture-tx] seq=%u record=0x%02X tile=%u,%u jpeg=%u frame=%u fast=%s control=%s\n",
+                  sequence, record, x, y,
+                  static_cast<unsigned>(jpegBytes), payloadBytes,
+                  useFastData ? "true" : "false", control.c_str());
+    return true;
+}
+
+bool queueRsMs1PictureTile(String destination, uint8_t sequence, uint8_t record, uint8_t x, uint8_t y,
+                           const String& tileHex, bool useFastData,
+                           String& error, uint16_t& payloadBytes, size_t& jpegBytes)
+{
+    if(txQueue == nullptr)
+    {
+        error = "tx-queue-missing";
+        return false;
+    }
+    if(isPTTPressed || m_isRxOrTxActive || m_pictureTxStreamActive)
+    {
+        error = "radio-busy";
+        return false;
+    }
+    if(!buildRsMs1PictureTileFrame(destination, sequence, record, x, y,
+                                   tileHex, useFastData,
+                                   error, payloadBytes, jpegBytes))
+    {
+        return false;
+    }
+    xQueueReset(txQueue);
+    m_DStarData.addFillFrames(config.appDataTxLeadFillFrames);
+    m_DStarData.setDPRS(m_pictureTxFrameBuffer, payloadBytes, useFastData);
+    m_DStarData.addFillFrames(config.appDataTxTrailFillFrames);
+    return true;
+}
+
+void setPictureTxStreamError(const String& error)
+{
+    copyStringToBuffer(m_pictureTxStreamError, sizeof(m_pictureTxStreamError), error);
+}
+
+void resetPictureTxStreamState()
+{
+    m_pictureTxStreamLength = 0;
+    m_pictureTxStreamOffset = 0;
+    m_pictureTxStreamStartedMillis = 0;
+    m_pictureTxStreamCompletedMillis = 0;
+    m_pictureTxStreamTileCount = 0;
+    m_pictureTxStreamSequence = 0;
+    m_pictureTxStreamActive = false;
+    m_pictureTxStreamFast = true;
+    m_pictureTxStreamTailQueued = false;
+    m_pictureTxStreamError[0] = '\0';
+}
+
+bool clearPictureTxStream(String& error)
+{
+    if(isPTTPressed || m_isRxOrTxActive || m_pictureTxStreamActive)
+    {
+        error = "radio-busy";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    resetPictureTxStreamState();
+    return true;
+}
+
+bool appendPictureTxStreamFrame(const uint8_t* frame, uint16_t frameLength, String& error)
+{
+    if(m_pictureTxStreamBuffer == nullptr)
+    {
+        error = "picture-stream-psram-missing";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(frame == nullptr || frameLength == 0)
+    {
+        error = "empty-picture-frame";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(m_pictureTxStreamLength + frameLength > PICTURE_TX_STREAM_BUFFER_SIZE)
+    {
+        error = "picture-stream-full";
+        setPictureTxStreamError(error);
+        return false;
+    }
+
+    memcpy(m_pictureTxStreamBuffer + m_pictureTxStreamLength, frame, frameLength);
+    m_pictureTxStreamLength += frameLength;
+    return true;
+}
+
+bool stageRsMs1PictureTile(String destination, uint8_t sequence, uint8_t record, uint8_t x, uint8_t y,
+                           const String& tileHex, bool useFastData,
+                           String& error, uint16_t& payloadBytes, size_t& jpegBytes)
+{
+    if(isPTTPressed || m_isRxOrTxActive || m_pictureTxStreamActive)
+    {
+        error = "radio-busy";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(m_pictureTxStreamLength > 0 && m_pictureTxStreamFast != useFastData)
+    {
+        error = "picture-stream-fast-mode-mismatch";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(m_pictureTxStreamLength > 0 && m_pictureTxStreamSequence != sequence)
+    {
+        error = "picture-stream-sequence-mismatch";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(!buildRsMs1PictureTileFrame(destination, sequence, record, x, y,
+                                   tileHex, useFastData,
+                                   error, payloadBytes, jpegBytes))
+    {
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(!appendPictureTxStreamFrame(m_pictureTxFrameBuffer, payloadBytes, error))
+    {
+        return false;
+    }
+
+    m_pictureTxStreamFast = useFastData;
+    m_pictureTxStreamSequence = sequence;
+    m_pictureTxStreamTileCount++;
+    m_pictureTxTileCount++;
+    m_pictureTxLastMillis = millis();
+    m_pictureTxStreamError[0] = '\0';
+    return true;
+}
+
+uint8_t pictureTxStreamChunkBytes()
+{
+    return m_pictureTxStreamFast ?
+           DStarDV::BYTES_PER_PACKET_FAST :
+           DStarDV::BYTES_PER_PACKET_SLOW;
+}
+
+void servicePictureTxStream()
+{
+    if(!m_pictureTxStreamActive)
+    {
+        return;
+    }
+    if(txQueue == nullptr)
+    {
+        setPictureTxStreamError("tx-queue-missing");
+        m_pictureTxStreamActive = false;
+        return;
+    }
+
+    uint8_t chunkBytes = pictureTxStreamChunkBytes();
+    while(m_pictureTxStreamOffset < m_pictureTxStreamLength &&
+          uxQueueSpacesAvailable(txQueue) >= 4)
+    {
+        uint32_t remaining = m_pictureTxStreamLength - m_pictureTxStreamOffset;
+        uint8_t chunk = remaining > chunkBytes ? chunkBytes : static_cast<uint8_t>(remaining);
+        m_DStarData.setDPRS(m_pictureTxStreamBuffer + m_pictureTxStreamOffset,
+                            chunk,
+                            m_pictureTxStreamFast);
+        m_pictureTxStreamOffset += chunk;
+    }
+
+    if(m_pictureTxStreamOffset < m_pictureTxStreamLength)
+    {
+        return;
+    }
+
+    if(!m_pictureTxStreamTailQueued)
+    {
+        uint8_t trailFrames = config.appDataTxTrailFillFrames;
+        if(uxQueueSpacesAvailable(txQueue) < trailFrames)
+        {
+            return;
+        }
+        m_DStarData.addFillFrames(trailFrames);
+        m_pictureTxStreamTailQueued = true;
+        Serial.printf("[picture-tx-stream] staged all bytes=%lu tiles=%u, trailFill=%u\n",
+                      static_cast<unsigned long>(m_pictureTxStreamLength),
+                      m_pictureTxStreamTileCount,
+                      trailFrames);
+    }
+
+    if(!isPTTPressed && uxQueueMessagesWaiting(txQueue) == 0)
+    {
+        m_pictureTxStreamActive = false;
+        m_pictureTxStreamCompletedMillis = millis();
+        Serial.printf("[picture-tx-stream] completed bytes=%lu tiles=%u\n",
+                      static_cast<unsigned long>(m_pictureTxStreamLength),
+                      m_pictureTxStreamTileCount);
+    }
+}
+
+bool startPictureTxStream(String& error)
+{
+    if(txQueue == nullptr)
+    {
+        error = "tx-queue-missing";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(m_pictureTxStreamBuffer == nullptr)
+    {
+        error = "picture-stream-psram-missing";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(m_pictureTxStreamLength == 0)
+    {
+        error = "picture-stream-empty";
+        setPictureTxStreamError(error);
+        return false;
+    }
+    if(isPTTPressed || m_isRxOrTxActive || m_pictureTxStreamActive)
+    {
+        error = "radio-busy";
+        setPictureTxStreamError(error);
+        return false;
+    }
+
+    xQueueReset(txQueue);
+    m_DStarData.addFillFrames(config.appDataTxLeadFillFrames);
+    if(m_pictureTxMessage[0] != '\0')
+    {
+        String sourcePayload = rsms1::payloadCallsign(config.callsign, "MYCALL");
+        String destinationPayload(m_appDataTxPayloadTo);
+        if(destinationPayload.isEmpty())
+        {
+            destinationPayload = rsms1::payloadCallsign(config.companion, "");
+        }
+        String text(m_pictureTxMessage);
+        String control;
+        uint16_t payloadBytes{0};
+        memset(m_rsMs1aTxBuffer, 0, sizeof(m_rsMs1aTxBuffer));
+        if(!rsms1::buildPictureTextFrame(sourcePayload, destinationPayload, text,
+                                         m_pictureTxStreamSequence,
+                                         m_rsMs1aTxBuffer,
+                                         min(static_cast<size_t>(appDataPayloadCapacityBytesFor(m_pictureTxStreamFast)),
+                                             sizeof(m_rsMs1aTxBuffer)),
+                                         payloadBytes, control, error))
+        {
+            xQueueReset(txQueue);
+            setPictureTxStreamError(error);
+            return false;
+        }
+        m_DStarData.setDPRS(m_rsMs1aTxBuffer, payloadBytes, m_pictureTxStreamFast);
+        Serial.printf("[picture-tx-stream] attached text picture=%u len=%u control=%s\n",
+                      m_pictureTxStreamSequence, payloadBytes, control.c_str());
+    }
+    if(m_pictureTxGps[0] != '\0')
+    {
+        String gpsPayload(m_pictureTxGps);
+        if(!gpsPayload.endsWith("\r"))
+        {
+            gpsPayload += "\r";
+        }
+        auto crc = m_dStarHeaderCoder.calcCCITTCRC((uint8_t*)gpsPayload.c_str(), 0, gpsPayload.length());
+        char crcHex[5];
+        snprintf(crcHex, sizeof(crcHex), "%04X", crc);
+        String dprs = String("$$CRC") + crcHex + "," + gpsPayload;
+        m_DStarData.setDPRS((uint8_t*)dprs.c_str(), dprs.length(), m_pictureTxStreamFast);
+    }
+    m_pictureTxStreamOffset = 0;
+    m_pictureTxStreamStartedMillis = millis();
+    m_pictureTxStreamCompletedMillis = 0;
+    m_pictureTxStreamTailQueued = false;
+    m_pictureTxStreamActive = true;
+    m_pictureTxStreamError[0] = '\0';
+    servicePictureTxStream();
+
+    if(uxQueueMessagesWaiting(txQueue) == 0)
+    {
+        m_pictureTxStreamActive = false;
+        error = "picture-stream-queue-empty";
+        setPictureTxStreamError(error);
+        return false;
+    }
+
+    bool started = triggerQueuedTransmission("web-picture-stream", false);
+    if(!started)
+    {
+        m_pictureTxStreamActive = false;
+        if(error.isEmpty())
+        {
+            error = "tx-start-failed";
+        }
+        setPictureTxStreamError(error);
+        return false;
+    }
+
+    Serial.printf("[picture-tx-stream] started bytes=%lu tiles=%u fast=%s leadFill=%u\n",
+                  static_cast<unsigned long>(m_pictureTxStreamLength),
+                  m_pictureTxStreamTileCount,
+                  m_pictureTxStreamFast ? "true" : "false",
+                  config.appDataTxLeadFillFrames);
+    return true;
+}
+
 static constexpr size_t WEB_RESPONSE_EMERGENCY_BUFFER_SIZE{512};
 static constexpr size_t WEB_RESPONSE_FALLBACK_BUFFER_SIZE{4096};
 static constexpr size_t WEB_RESPONSE_PSRAM_BUFFER_SIZE{98304};
@@ -1929,6 +2755,42 @@ void setupMemoryBuffers()
         {
             m_rsMs1aChatLog.begin(psramHistory, RSMS1A_CHAT_HISTORY_PSRAM_COUNT, true);
         }
+
+        char* psramRxLine = static_cast<char*>(
+            heap_caps_malloc(RSMS1A_RX_LINE_PSRAM_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if(psramRxLine != nullptr)
+        {
+            psramRxLine[0] = '\0';
+            m_rsMs1aRxLine = psramRxLine;
+            m_rsMs1aRxLineCapacity = RSMS1A_RX_LINE_PSRAM_SIZE;
+        }
+
+        m_pictureParseBuffer = static_cast<uint8_t*>(
+            heap_caps_malloc(PICTURE_PARSE_BUFFER_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        m_pictureTxFrameBuffer = static_cast<uint8_t*>(
+            heap_caps_malloc(PICTURE_TX_FRAME_BUFFER_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        m_pictureTxStreamBuffer = static_cast<uint8_t*>(
+            heap_caps_malloc(PICTURE_TX_STREAM_BUFFER_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        m_pictureTileMeta = static_cast<PictureTileMeta*>(
+            heap_caps_calloc(PICTURE_MAX_TILES, sizeof(PictureTileMeta), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        m_pictureTileStorage = static_cast<uint8_t*>(
+            heap_caps_malloc(static_cast<size_t>(PICTURE_MAX_TILES) * PICTURE_TILE_SLOT_BYTES,
+                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if(m_pictureParseBuffer != nullptr &&
+           m_pictureTxFrameBuffer != nullptr &&
+           m_pictureTileMeta != nullptr &&
+           m_pictureTileStorage != nullptr)
+        {
+            m_pictureRx.inPsram = true;
+        }
+        else
+        {
+            Serial.println("[memory] Picture buffers unavailable; picture tab will report disabled.");
+        }
+        if(m_pictureTxStreamBuffer == nullptr)
+        {
+            Serial.println("[memory] Picture TX stream buffer unavailable; picture TX staging is disabled.");
+        }
     }
 
     if(!webResponseInPsram)
@@ -1966,6 +2828,12 @@ void setupMemoryBuffers()
                   m_rsMs1aChatLog.inPsram() ? "psram" : "internal",
                   static_cast<unsigned>(webResponse.capacity()),
                   webResponseInPsram ? "psram" : "internal");
+    Serial.printf("[memory] app line=%u (%s) picture=%s tileSlot=%u maxTiles=%u\n",
+                  static_cast<unsigned>(m_rsMs1aRxLineCapacity),
+                  m_rsMs1aRxLine == m_rsMs1aRxLineFallback ? "internal" : "psram",
+                  m_pictureRx.inPsram ? "psram" : "disabled",
+                  PICTURE_TILE_SLOT_BYTES,
+                  PICTURE_MAX_TILES);
 }
 
 void sendBufferedResponse(int code, const char* contentType)
@@ -2198,8 +3066,11 @@ void writeDebugJson(bool queued = false, bool includeQueued = false, int code = 
     printJsonNumberField(webResponse, "AppDataRxRejectedLineCount", m_appDataRxRejectedLineCount);
     printJsonNumberField(webResponse, "AppDataRxIgnoredLineCount", m_appDataRxIgnoredLineCount);
     printJsonNumberField(webResponse, "AppDataRxNonTextLineCount", m_appDataRxNonTextLineCount);
+    printJsonNumberField(webResponse, "AppDataRxPreambleByteCount", m_appDataRxPreambleByteCount);
+    printJsonNumberField(webResponse, "AppDataRxResyncCount", m_appDataRxResyncCount);
     printJsonNumberField(webResponse, "AppDataRxPendingLen", m_rsMs1aRxLinePos);
     printJsonNumberField(webResponse, "AppDataRxLineIdleTimeoutMs", RSMS1A_RX_LINE_IDLE_TIMEOUT_MS);
+    printJsonNumberField(webResponse, "PictureRxLineIdleTimeoutMs", PICTURE_RX_LINE_IDLE_TIMEOUT_MS);
     printJsonNumberField(webResponse, "AppDataRxLastLen", m_appDataRxLastLen);
     printJsonStringField(webResponse, "AppDataRxLastKind", String(m_appDataRxLastKind));
     printJsonStringField(webResponse, "AppDataRxLastEscaped", String(m_appDataRxLastEscaped));
@@ -2252,6 +3123,8 @@ void writeChatJson(bool queued = false, bool includeQueued = false, int code = 2
     printJsonNumberField(webResponse, "AppDataRxRejectedLineCount", m_appDataRxRejectedLineCount);
     printJsonNumberField(webResponse, "AppDataRxIgnoredLineCount", m_appDataRxIgnoredLineCount);
     printJsonNumberField(webResponse, "AppDataRxNonTextLineCount", m_appDataRxNonTextLineCount);
+    printJsonNumberField(webResponse, "AppDataRxPreambleByteCount", m_appDataRxPreambleByteCount);
+    printJsonNumberField(webResponse, "AppDataRxResyncCount", m_appDataRxResyncCount);
     printJsonNumberField(webResponse, "AppDataRxPendingLen", m_rsMs1aRxLinePos);
     printJsonNumberField(webResponse, "TxPendingFrames", txQueue == nullptr ? 0 : uxQueueMessagesWaiting(txQueue));
     printJsonBoolField(webResponse, "PttActive", isPTTPressed);
@@ -2298,6 +3171,293 @@ void writeChatJson(bool queued = false, bool includeQueued = false, int code = 2
     webResponse.print(']');
     webResponse.print('}');
     sendBufferedResponse(code, "application/json");
+}
+
+void printHexJsonString(Print& out, const uint8_t* data, uint16_t length)
+{
+    out.print('"');
+    for(uint16_t i = 0; i < length; i++)
+    {
+        out.print(hexNibble(data[i] >> 4));
+        out.print(hexNibble(data[i]));
+    }
+    out.print('"');
+}
+
+uint8_t parseByteArg(const char* name, uint8_t fallback)
+{
+    if(!server.hasArg(name))
+    {
+        return fallback;
+    }
+    String value = server.arg(name);
+    value.trim();
+    if(value.startsWith("0x") || value.startsWith("0X"))
+    {
+        char* end{nullptr};
+        unsigned long parsed = strtoul(value.c_str() + 2, &end, 16);
+        return end != value.c_str() + 2 ? static_cast<uint8_t>(parsed & 0xFF) : fallback;
+    }
+    return static_cast<uint8_t>(constrain(value.toInt(), 0, 255));
+}
+
+void writePictureJson(bool queued = false, bool includeQueued = false, int code = 200,
+                      const String& error = "", uint16_t payloadBytes = 0, size_t jpegBytes = 0)
+{
+    webResponse.reset();
+    webResponse.print('{');
+    if(includeQueued)
+    {
+        printJsonBoolField(webResponse, "queued", queued);
+    }
+    if(!error.isEmpty())
+    {
+        printJsonStringField(webResponse, "error", error);
+    }
+    printJsonBoolField(webResponse, "enabled", m_pictureRx.inPsram);
+    printJsonBoolField(webResponse, "available", m_pictureRx.available);
+    printJsonBoolField(webResponse, "inPsram", m_pictureRx.inPsram);
+    printJsonCStringField(webResponse, "source", m_pictureRx.source);
+    printJsonCStringField(webResponse, "destination", m_pictureRx.destination);
+    printJsonCStringField(webResponse, "utc", m_pictureRx.utc);
+    printJsonCStringField(webResponse, "message", m_pictureRx.message);
+    printJsonCStringField(webResponse, "gps", m_pictureRx.gps);
+    printJsonCStringField(webResponse, "metadata", m_pictureRx.metadata);
+    printJsonCStringField(webResponse, "lastError", m_pictureRx.lastError);
+    printJsonNumberField(webResponse, "sequence", m_pictureRx.sequence);
+    printJsonNumberField(webResponse, "record", m_pictureRx.record);
+    printJsonNumberField(webResponse, "quality", rsms1::pictureQualityForRecord(m_pictureRx.record));
+    printJsonNumberField(webResponse, "width", m_pictureRx.width);
+    printJsonNumberField(webResponse, "height", m_pictureRx.height);
+    printJsonNumberField(webResponse, "tileSize", rsms1::PICTURE_TILE_SIZE);
+    printJsonNumberField(webResponse, "tilesX", m_pictureRx.tilesX);
+    printJsonNumberField(webResponse, "tilesY", m_pictureRx.tilesY);
+    printJsonNumberField(webResponse, "tileCount", m_pictureRx.tileCount);
+    printJsonNumberField(webResponse, "receivedTiles", m_pictureRx.receivedTiles);
+    webResponse.printf("\"newestTileUpdateId\":%lu,", static_cast<unsigned long>(m_pictureRx.newestTileUpdateId));
+    webResponse.printf("\"frameCount\":%lu,", static_cast<unsigned long>(m_pictureRx.frameCount));
+    webResponse.printf("\"metadataCount\":%lu,", static_cast<unsigned long>(m_pictureRx.metadataCount));
+    webResponse.printf("\"rejectedCount\":%lu,", static_cast<unsigned long>(m_pictureRx.rejectedCount));
+    webResponse.printf("\"controlMismatchCount\":%lu,", static_cast<unsigned long>(m_pictureRx.controlMismatchCount));
+    webResponse.printf("\"oversizedCount\":%lu,", static_cast<unsigned long>(m_pictureRx.oversizedCount));
+    webResponse.printf("\"firstMillis\":%lu,", static_cast<unsigned long>(m_pictureRx.firstMillis));
+    webResponse.printf("\"lastMillis\":%lu,", static_cast<unsigned long>(m_pictureRx.lastMillis));
+    webResponse.printf("\"nowMillis\":%lu,", static_cast<unsigned long>(millis()));
+    webResponse.printf("\"txLastMillis\":%lu,", static_cast<unsigned long>(m_pictureTxLastMillis));
+    webResponse.printf("\"txTileCount\":%lu,", static_cast<unsigned long>(m_pictureTxTileCount));
+    webResponse.printf("\"txRejectedCount\":%lu,", static_cast<unsigned long>(m_pictureTxRejectedCount));
+    webResponse.printf("\"txStreamLength\":%lu,", static_cast<unsigned long>(m_pictureTxStreamLength));
+    webResponse.printf("\"txStreamOffset\":%lu,", static_cast<unsigned long>(m_pictureTxStreamOffset));
+    webResponse.printf("\"txStreamStartedMillis\":%lu,", static_cast<unsigned long>(m_pictureTxStreamStartedMillis));
+    webResponse.printf("\"txStreamCompletedMillis\":%lu,", static_cast<unsigned long>(m_pictureTxStreamCompletedMillis));
+    printJsonNumberField(webResponse, "txStreamTileCount", m_pictureTxStreamTileCount);
+    printJsonNumberField(webResponse, "txStreamCapacityBytes", static_cast<long>(PICTURE_TX_STREAM_BUFFER_SIZE));
+    printJsonBoolField(webResponse, "txStreamInPsram", m_pictureTxStreamBuffer != nullptr);
+    printJsonBoolField(webResponse, "txStreamActive", m_pictureTxStreamActive);
+    printJsonBoolField(webResponse, "txStreamFast", m_pictureTxStreamFast);
+    printJsonBoolField(webResponse, "txStreamTailQueued", m_pictureTxStreamTailQueued);
+    printJsonCStringField(webResponse, "txStreamError", m_pictureTxStreamError);
+    printJsonNumberField(webResponse, "payloadBytes", payloadBytes);
+    printJsonNumberField(webResponse, "jpegBytes", static_cast<long>(jpegBytes));
+    printJsonNumberField(webResponse, "maxTilePayloadBytes", PICTURE_TX_JPEG_MAX_BYTES);
+    printJsonNumberField(webResponse, "tileSlotBytes", PICTURE_TILE_SLOT_BYTES);
+    printJsonNumberField(webResponse, "maxTiles", PICTURE_MAX_TILES);
+    printJsonNumberField(webResponse, "tileBatchDefaultLimit", PICTURE_TILE_RESPONSE_DEFAULT_LIMIT);
+    printJsonNumberField(webResponse, "appRfCapacityBytesSlow", appDataPayloadCapacityBytesFor(false));
+    printJsonNumberField(webResponse, "appRfCapacityBytesFast", appDataPayloadCapacityBytesFor(true));
+    printJsonNumberField(webResponse, "AppDataRxPreambleByteCount", m_appDataRxPreambleByteCount);
+    printJsonNumberField(webResponse, "AppDataRxResyncCount", m_appDataRxResyncCount);
+    printJsonNumberField(webResponse, "AppDataRxPendingLen", m_rsMs1aRxLinePos);
+    printJsonStringField(webResponse, "AppDataRxLastKind", String(m_appDataRxLastKind));
+    printJsonStringField(webResponse, "AppDataRxLastEscaped", String(m_appDataRxLastEscaped));
+    printJsonStringField(webResponse, "AppDataRxLastMalformedReason", String(m_appDataRxLastMalformedReason));
+    printJsonBoolField(webResponse, "useFastDataDefault", config.isFastDataEnabled);
+    printJsonNumberField(webResponse, "TxPendingFrames", txQueue == nullptr ? 0 : uxQueueMessagesWaiting(txQueue));
+    printJsonBoolField(webResponse, "PttActive", isPTTPressed);
+    printJsonBoolField(webResponse, "RadioActive", m_isRxOrTxActive);
+    printJsonStringField(webResponse, "DestinationCallsign", config.companion);
+    webResponse.printf("\"RXFrequency\":\"%.3f\",", receiveFrequencyMHz());
+    webResponse.printf("\"TXFrequency\":\"%.3f\",", transmitFrequencyMHz());
+    printJsonBoolField(webResponse, "Duplex", isDuplexEnabled(), false);
+    webResponse.print('}');
+    sendBufferedResponse(code, "application/json");
+}
+
+void writePictureTilesJson()
+{
+    uint32_t afterId{0};
+    if(server.hasArg("after"))
+    {
+        afterId = strtoul(server.arg("after").c_str(), nullptr, 10);
+    }
+    uint8_t limit = PICTURE_TILE_RESPONSE_DEFAULT_LIMIT;
+    if(server.hasArg("limit"))
+    {
+        limit = constrain(server.arg("limit").toInt(), 1, PICTURE_TILE_RESPONSE_MAX_LIMIT);
+    }
+
+    webResponse.reset();
+    webResponse.print('{');
+    printJsonBoolField(webResponse, "enabled", m_pictureRx.inPsram);
+    printJsonBoolField(webResponse, "available", m_pictureRx.available);
+    webResponse.printf("\"after\":%lu,", static_cast<unsigned long>(afterId));
+    webResponse.printf("\"newestTileUpdateId\":%lu,", static_cast<unsigned long>(m_pictureRx.newestTileUpdateId));
+    printJsonNumberField(webResponse, "width", m_pictureRx.width);
+    printJsonNumberField(webResponse, "height", m_pictureRx.height);
+    printJsonNumberField(webResponse, "tilesX", m_pictureRx.tilesX);
+    printJsonNumberField(webResponse, "tilesY", m_pictureRx.tilesY);
+    printJsonNumberField(webResponse, "tileSize", rsms1::PICTURE_TILE_SIZE);
+    printJsonNumberField(webResponse, "tileCount", m_pictureRx.tileCount);
+    printJsonNumberField(webResponse, "receivedTiles", m_pictureRx.receivedTiles);
+    webResponse.print("\"tiles\":[");
+
+    bool first{true};
+    uint8_t emitted{0};
+    uint32_t cursor = afterId;
+    while(emitted < limit && m_pictureTileMeta != nullptr && m_pictureTileStorage != nullptr && m_pictureRx.tileCount > 0)
+    {
+        uint16_t bestIndex{0};
+        uint32_t bestUpdate{0xFFFFFFFFUL};
+        for(uint16_t i = 0; i < m_pictureRx.tileCount && i < PICTURE_MAX_TILES; i++)
+        {
+            uint32_t update = m_pictureTileMeta[i].updateId;
+            if(update > cursor && update < bestUpdate)
+            {
+                bestUpdate = update;
+                bestIndex = i;
+            }
+        }
+        if(bestUpdate == 0xFFFFFFFFUL)
+        {
+            break;
+        }
+        PictureTileMeta& meta = m_pictureTileMeta[bestIndex];
+        uint8_t* slot = pictureTileSlot(bestIndex);
+        if(slot != nullptr && meta.length > 0)
+        {
+            if(!first)
+            {
+                webResponse.print(',');
+            }
+            first = false;
+            uint8_t x = m_pictureRx.tilesX == 0 ? 0 : bestIndex % m_pictureRx.tilesX;
+            uint8_t y = m_pictureRx.tilesX == 0 ? 0 : bestIndex / m_pictureRx.tilesX;
+            webResponse.print('{');
+            printJsonNumberField(webResponse, "i", bestIndex);
+            printJsonNumberField(webResponse, "x", x);
+            printJsonNumberField(webResponse, "y", y);
+            webResponse.printf("\"u\":%lu,", static_cast<unsigned long>(meta.updateId));
+            printJsonNumberField(webResponse, "len", meta.length);
+            printJsonNumberField(webResponse, "checksum", meta.checksum);
+            webResponse.print("\"hex\":");
+            printHexJsonString(webResponse, slot, meta.length);
+            webResponse.print('}');
+            emitted++;
+        }
+        cursor = bestUpdate;
+    }
+
+    bool hasMore = cursor < m_pictureRx.newestTileUpdateId;
+    webResponse.print("],");
+    printJsonNumberField(webResponse, "count", emitted);
+    webResponse.printf("\"nextAfter\":%lu,", static_cast<unsigned long>(cursor));
+    printJsonBoolField(webResponse, "hasMore", hasMore, false);
+    webResponse.print('}');
+    sendBufferedResponse(200, "application/json");
+}
+
+void handleApiPictureTx()
+{
+    String destination = server.hasArg("DestinationCallsign") ? server.arg("DestinationCallsign") : config.companion;
+    uint8_t sequence = parseByteArg("PictureNumber", 0x44);
+    uint8_t record = parseByteArg("Record", rsms1::PICTURE_RECORD_320X240);
+    uint8_t x = parseByteArg("X", 0);
+    uint8_t y = parseByteArg("Y", 0);
+    bool useFastData = server.hasArg("UseFastData") ?
+                       parseBoolValue(server.arg("UseFastData"), true) :
+                       true;
+    bool stageOnly = server.hasArg("StageOnly") ?
+                     parseBoolValue(server.arg("StageOnly"), false) :
+                     false;
+    String tileHex = server.hasArg("TileHex") ? server.arg("TileHex") : "";
+    if(server.hasArg("Message"))
+    {
+        String message = server.arg("Message");
+        message.replace("\r", " ");
+        message.replace("\n", " ");
+        message.trim();
+        copyStringToBuffer(m_pictureTxMessage, sizeof(m_pictureTxMessage), message.substring(0, sizeof(m_pictureTxMessage) - 1));
+    }
+    if(server.hasArg("Gps"))
+    {
+        String gpsText = server.arg("Gps");
+        gpsText.replace("\r", " ");
+        gpsText.replace("\n", " ");
+        gpsText.trim();
+        copyStringToBuffer(m_pictureTxGps, sizeof(m_pictureTxGps), gpsText.substring(0, sizeof(m_pictureTxGps) - 1));
+    }
+
+    String error;
+    uint16_t payloadBytes{0};
+    size_t jpegBytes{0};
+    bool queued{false};
+    if(stageOnly)
+    {
+        queued = stageRsMs1PictureTile(destination, sequence, record, x, y,
+                                       tileHex, useFastData, error, payloadBytes, jpegBytes);
+    }
+    else
+    {
+        queued = queueRsMs1PictureTile(destination, sequence, record, x, y,
+                                       tileHex, useFastData, error, payloadBytes, jpegBytes);
+        if(queued)
+        {
+            queued = triggerQueuedTransmission("web-picture", false);
+            if(!queued && error.isEmpty())
+            {
+                error = "tx-start-failed";
+            }
+        }
+        if(queued)
+        {
+            m_pictureTxTileCount++;
+            m_pictureTxLastMillis = millis();
+        }
+    }
+    if(queued)
+    {
+        if(stageOnly)
+        {
+            Serial.printf("[picture-tx-stream] staged tile=%u,%u payload=%u streamBytes=%lu tiles=%u\n",
+                          x, y, payloadBytes,
+                          static_cast<unsigned long>(m_pictureTxStreamLength),
+                          m_pictureTxStreamTileCount);
+        }
+    }
+    else
+    {
+        m_pictureTxRejectedCount++;
+        Serial.printf("[picture-tx] rejected tile=%u,%u reason=%s\n", x, y, error.c_str());
+    }
+    writePictureJson(queued, true, queued ? 200 : 409, error, payloadBytes, jpegBytes);
+}
+
+void handleApiPictureTxClear()
+{
+    String error;
+    bool cleared = clearPictureTxStream(error);
+    writePictureJson(cleared, true, cleared ? 200 : 409, error);
+}
+
+void handleApiPictureTxStart()
+{
+    String error;
+    bool started = startPictureTxStream(error);
+    if(!started)
+    {
+        m_pictureTxRejectedCount++;
+    }
+    writePictureJson(started, true, started ? 200 : 409, error);
 }
 
 void handleApiMessagePost(bool chatResponse = false)
@@ -2666,6 +3826,14 @@ void setupWebServer()
         webResponse.printf("\"webResponseCapacity\":%u,\"webResponseInPsram\":%s,",
             static_cast<unsigned>(webResponse.capacity()),
             webResponseInPsram ? "true" : "false");
+        webResponse.printf("\"appRxLineCapacity\":%u,\"pictureEnabled\":%s,\"pictureTileSlotBytes\":%u,",
+            static_cast<unsigned>(m_rsMs1aRxLineCapacity),
+            m_pictureRx.inPsram ? "true" : "false",
+            PICTURE_TILE_SLOT_BYTES);
+        webResponse.printf("\"pictureMaxTiles\":%u,\"pictureReceivedTiles\":%u,\"pictureNewestTileUpdateId\":%lu,",
+            PICTURE_MAX_TILES,
+            m_pictureRx.receivedTiles,
+            static_cast<unsigned long>(m_pictureRx.newestTileUpdateId));
         webResponse.printf("\"wifiMode\":\"%s\",\"wifiStations\":%u,\"wifiWatchdogRestarts\":%u,",
             wifiModeName(),
             m_isAp ? WiFi.softAPgetStationNum() : 0,
@@ -2698,6 +3866,26 @@ void setupWebServer()
     server.on("/api/chat", HTTP_POST, []()
     {
         handleApiMessagePost(true);
+    });
+    server.on("/api/picture", HTTP_GET, []()
+    {
+        writePictureJson();
+    });
+    server.on("/api/picture/tiles", HTTP_GET, []()
+    {
+        writePictureTilesJson();
+    });
+    server.on("/api/picture/tx", HTTP_POST, []()
+    {
+        handleApiPictureTx();
+    });
+    server.on("/api/picture/tx/clear", HTTP_POST, []()
+    {
+        handleApiPictureTxClear();
+    });
+    server.on("/api/picture/tx/start", HTTP_POST, []()
+    {
+        handleApiPictureTxStart();
     });
     server.on("/api/gps", HTTP_GET, []()
     {
@@ -3270,6 +4458,7 @@ void loop()
     server.handleClient();
     maintainWifi();
     flushStaleRsMs1aRxLine();
+    servicePictureTxStream();
 
     // Handle serial console commands
     static String serialBuf;
@@ -3356,7 +4545,7 @@ void loop()
                                          config.dprsMsg));
         }
     }
-    if(txQueue != nullptr && uxQueueMessagesWaiting(txQueue) && !isPTTPressed)
+    if(txQueue != nullptr && uxQueueMessagesWaiting(txQueue) && !isPTTPressed && !m_pictureTxStreamActive)
     {
         startTX();
     }

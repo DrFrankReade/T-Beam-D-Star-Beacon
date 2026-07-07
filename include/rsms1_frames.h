@@ -13,10 +13,12 @@ struct TextFrame
     bool isMessage{false};
     bool validAddressChecksum{false};
     bool validTextChecksum{false};
+    bool hasPictureBinding{false};
     String source;
     String destination;
     String control;
     String text;
+    uint8_t pictureNumber{0};
     String error;
 };
 
@@ -39,4 +41,7 @@ uint8_t asciiBitDistance(char left, char right);
 bool buildTextFrame(const String& source, const String& destination, const String& text,
                     uint8_t* output, size_t outputCapacity, uint16_t& outputLength,
                     String& control, String& error);
+bool buildPictureTextFrame(const String& source, const String& destination, const String& text,
+                           uint8_t pictureNumber, uint8_t* output, size_t outputCapacity,
+                           uint16_t& outputLength, String& control, String& error);
 }

@@ -223,20 +223,31 @@ Picture control bytes:
 
 ```text
 sequence = picture index byte
-offset   = (0x7C + sum(ascii(from)) + sum(ascii(to))) & 0xFF
-check    = (sequence + offset) & 0xFF
+control  = two bytes / four uppercase hex characters
+```
+
+For a new picture, increment `sequence`. For a retry or block repair of the same picture, reuse the same sequence. The first control byte behaves like the sequence/index byte and RS-MS1 labels received pictures from it. The validated picture-control check is:
+
+```text
+picture_number_hex = uppercase_hex(sequence)
+check    = (
+  0x58
+  + sum(ascii(from))
+  + sum(ascii(to))
+  + sum(ascii(picture_number_hex))
+) & 0xFF
 control  = uppercase_hex(sequence) + uppercase_hex(check)
 ```
 
-For a new picture, increment `sequence`. For a retry or block repair of the same picture, reuse the same sequence.
+Do not use the older `0x7C + from + to + numeric_sequence` shortcut. Receive should preserve the four-character control field, infer the picture sequence from the first byte, and rely on the tile payload checksum for tile validity.
 
 Neutral control examples:
 
 | Source | Destination | Sequence | Offset | Check | Control |
 |---|---:|---:|---:|---:|---|
-| `N0CALL` | blank | `0x01` | `0x16` | `0x17` | `0117` |
-| `N0CALL` | `CQCQCQ` | `0x01` | `0xD2` | `0xD3` | `01D3` |
-| `W1AW` | `N0CALL` | `0x44` | `0x36` | `0x7A` | `447A` |
+| `N0CALL` | blank | `0x01` | n/a | `0x53` | `0153` |
+| `N0CALL` | `CQCQCQ` | `0x01` | n/a | `0x0F` | `010F` |
+| `W1AW` | `N0CALL` | `0x44` | n/a | `0x7A` | `447A` |
 
 Picture payload records are tiled JPEG fragments:
 
@@ -245,20 +256,78 @@ Picture payload records are tiled JPEG fragments:
 tile_checksum = sum(record + x + y + jpeg_scan_payload) & 0xFF
 ```
 
-Observed record bytes:
+Observed tile record bytes:
 
-| Record | Image size | Tile grid |
-|---|---|---|
-| `09` | 320 x 240 | 20 x 15 tiles |
-| `12` | 640 x 480 | 40 x 30 tiles |
+| Record | Image size | Quality | Tile grid |
+|---|---|---:|---|
+| `00` | 160 x 120 nominal, 160 x 128 tiled canvas | 25% | 10 x 8 tiles |
+| `01` | 160 x 120 nominal, 160 x 128 tiled canvas | 50% | 10 x 8 tiles |
+| `02` | 160 x 120 nominal, 160 x 128 tiled canvas | 75% | 10 x 8 tiles |
+| `08` | 320 x 240 | 25% | 20 x 15 tiles |
+| `09` | 320 x 240 | 50% | 20 x 15 tiles |
+| `0A` | 320 x 240 | 75% | 20 x 15 tiles |
+| `10` | 640 x 480 | 25% | 40 x 30 tiles |
+| `11` | 640 x 480 | 50% | 40 x 30 tiles |
+| `12` | 640 x 480 | 75% | 40 x 30 tiles |
 
-Each tile is an independent 16 x 16 JPEG scan payload. Successful outbound host-generated pictures used baseline JPEG 4:2:0/subsampling-2 tiles with metadata disabled.
+Pattern:
+
+```text
+base = 0x00 for 160 x 120 nominal
+base = 0x08 for 320 x 240
+base = 0x10 for 640 x 480
+
+quality offset:
+25% -> +0
+50% -> +1
+75% -> +2
+```
+
+Record `60` has been observed as a metadata/control record, not a tile:
+
+```text
+60 34 01 08 00 01 01 18 27 49 00 00 27
+```
+
+The final byte is the additive payload checksum:
+
+```text
+sum(60 34 01 08 00 01 01 18 27 49 00 00) & 0xFF = 0x27
+```
+
+The 2026-07-02 clean ID-52/RS-MS1A picture capture had 10 complete transfers, 8640 checksum-valid picture tiles, and zero metadata records. Firmware should parse metadata if it appears, but should not emit record `60` as padding or a generic loss-recovery mechanism until its fields are understood.
+
+Each tile is an independent 16 x 16 baseline JPEG scan payload. Use a synthetic JPEG header with 4:2:0/subsampling-2 for reconstruction. The wrapper quantization quality must come from the record byte:
+
+```text
+records 00, 08, 10 -> JPEG wrapper quality 25
+records 01, 09, 11 -> JPEG wrapper quality 50
+records 02, 0A, 12 -> JPEG wrapper quality 75
+```
+
+Using the wrong wrapper quality causes the washed-out or dark image behavior seen in earlier tests.
+
+Attached picture text is a normal RS-MS1 `$$Msg` frame with a picture binding suffix:
+
+```text
+$$Msg,<source>,<destination>,0011<addr_checksum><escaped_text><escaped_text_checksum>,<picture_number_hex><suffix_checksum>\r\0
+suffix_checksum = sum(ascii(picture_number_hex)) & 0xFF
+```
+
+The suffix bytes are transmitted after the escaped text checksum and bind the text to the displayed picture number.
+
+Picture location sideband uses a D-PRS/APRS-looking frame wrapped by the normal `$$CRC` mechanism:
+
+```text
+$$CRC????,<source-ssid>>API31,DSTAR*:!DDMM.hhN/DDDMM.hhW>/RS-MS1A TX Picture\r
+```
 
 Firmware direction for picture work:
 
 - Put JPEG resize/tile/encode work on the browser, host, or a companion tool.
-- Let the T-Beam stream already-built `$$Pic` frames through RF/Bluetooth.
-- Add RX picture capture before TX picture generation.
+- Let the T-Beam store already-built tile scan payloads in PSRAM and stream `$$Pic` frames through RF/Bluetooth.
+- Use the record byte for RX geometry, TX record selection, and JPEG wrapper/encoder quality.
+- Preserve picture control bytes on receive, but do not enforce the older second-byte checksum model.
 - Keep picture frames separate from `/api/chat`; use a picture-specific endpoint or debug endpoint.
 
 ## RF Segmentation And Padding
@@ -298,6 +367,7 @@ These cover:
 
 - Jonathan Naylor, G4KLX, "The Format of D-Star Slow Data", version 0.2. Mirror: https://www.qsl.net/kb9mwr/projects/dv/dstar/Slow%20Data.pdf
 - KB9MWR D-Star reference archive, including DV packet, GPS, and D-Star frame documents: https://www.qsl.net/kb9mwr/projects/dv/dstar/
+- Sanitized local bench note: `C:\Users\andy.baker\Documents\Codex\2026-06-26\rsms1a-reverse-lab\outputs\rs-ms1a-id52-picture-capture-findings-20260702.md`
 - G4KLX MMDVMHost source tree, used as a practical implementation reference for D-Star data handling: https://github.com/g4klx/MMDVMHost
 - This firmware's `lib/DSTAR` implementation for RF header CRC/FEC/interleaving and `lib/DStarDV` for slow/fast app-data packetization.
 - Sanitized RS-MS1 reverse-engineering notes in `docs/rs-ms1-bluetooth-spp-protocol.md`.

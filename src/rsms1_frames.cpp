@@ -47,6 +47,23 @@ bool isHexDigitChar(char ch)
            (ch >= 'a' && ch <= 'f');
 }
 
+uint8_t hexDigitValue(char ch)
+{
+    if(ch >= '0' && ch <= '9')
+    {
+        return ch - '0';
+    }
+    if(ch >= 'A' && ch <= 'F')
+    {
+        return ch - 'A' + 10;
+    }
+    if(ch >= 'a' && ch <= 'f')
+    {
+        return ch - 'a' + 10;
+    }
+    return 0;
+}
+
 char nearestHexDigit(char ch, bool& ok)
 {
     if(ch >= '0' && ch <= '9')
@@ -314,7 +331,6 @@ bool parseTextFrame(const char* raw, uint16_t length, TextFrame& frame)
     frame.source = bytesToString(data + firstComma + 1, secondComma - firstComma - 1);
     frame.destination = bytesToString(data + secondComma + 1, thirdComma - secondComma - 1);
     frame.control = bytesToString(data + thirdComma + 1, 6);
-    frame.control.toUpperCase();
     if(!isSixHexField(frame.control) || !frame.control.startsWith("0011"))
     {
         String recoveredControl = frame.control;
@@ -323,6 +339,7 @@ bool parseTextFrame(const char* raw, uint16_t length, TextFrame& frame)
             frame.control = recoveredControl;
         }
     }
+    frame.control.toUpperCase();
     if(!isSixHexField(frame.control) || !frame.control.startsWith("0011"))
     {
         frame.error = "bad-control";
@@ -349,9 +366,28 @@ bool parseTextFrame(const char* raw, uint16_t length, TextFrame& frame)
         return false;
     }
 
-    size_t textLength = payloadLength - 1;
+    size_t textChecksumIndex = payloadLength - 1;
+    if(payloadLength >= 5)
+    {
+        size_t suffixStart = payloadLength - 4;
+        if(payload[suffixStart] == ',' &&
+           isHexDigitChar(static_cast<char>(payload[suffixStart + 1])) &&
+           isHexDigitChar(static_cast<char>(payload[suffixStart + 2])))
+        {
+            uint8_t expectedSuffixChecksum = payload[suffixStart + 1] + payload[suffixStart + 2];
+            if(payload[payloadLength - 1] == expectedSuffixChecksum)
+            {
+                frame.hasPictureBinding = true;
+                frame.pictureNumber = (hexDigitValue(static_cast<char>(payload[suffixStart + 1])) << 4) |
+                                      hexDigitValue(static_cast<char>(payload[suffixStart + 2]));
+                textChecksumIndex = suffixStart - 1;
+            }
+        }
+    }
+
+    size_t textLength = textChecksumIndex;
     uint8_t expectedTextChecksum = textChecksum(payload, textLength);
-    uint8_t actualTextChecksum = payload[textLength];
+    uint8_t actualTextChecksum = payload[textChecksumIndex];
     frame.validTextChecksum = expectedTextChecksum == actualTextChecksum;
     frame.text = bytesToString(payload, textLength);
     if(!frame.validAddressChecksum)
@@ -413,6 +449,60 @@ bool buildTextFrame(const String& source, const String& destination, const Strin
         }
     }
     if(!appendEscapedByte(output, outputCapacity, pos, checksum) ||
+       !appendByte(output, outputCapacity, pos, '\r') ||
+       !appendByte(output, outputCapacity, pos, '\0'))
+    {
+        error = "payload-too-large";
+        return false;
+    }
+    outputLength = pos;
+    return true;
+}
+
+bool buildPictureTextFrame(const String& source, const String& destination, const String& text,
+                           uint8_t pictureNumber, uint8_t* output, size_t outputCapacity,
+                           uint16_t& outputLength, String& control, String& error)
+{
+    outputLength = 0;
+    control = textControlField(source, destination);
+    String prefix = String("$$Msg,") + source + "," + destination + "," + control;
+
+    char pictureHex[3];
+    snprintf(pictureHex, sizeof(pictureHex), "%02X", pictureNumber);
+    uint8_t suffixChecksum = static_cast<uint8_t>(pictureHex[0]) +
+                             static_cast<uint8_t>(pictureHex[1]);
+
+    uint16_t needed = prefix.length() + 4 + 2; // suffix + CR + NUL terminator
+    for(size_t i = 0; i < static_cast<size_t>(text.length()); i++)
+    {
+        needed += shouldEscape(static_cast<uint8_t>(text[i])) ? 2 : 1;
+    }
+    uint8_t checksum = textChecksum(text.c_str(), text.length());
+    needed += shouldEscape(checksum) ? 2 : 1;
+    if(needed > outputCapacity)
+    {
+        error = "payload-too-large";
+        return false;
+    }
+
+    uint16_t pos{0};
+    for(size_t i = 0; i < static_cast<size_t>(prefix.length()); i++)
+    {
+        output[pos++] = static_cast<uint8_t>(prefix[i]);
+    }
+    for(size_t i = 0; i < static_cast<size_t>(text.length()); i++)
+    {
+        if(!appendEscapedByte(output, outputCapacity, pos, static_cast<uint8_t>(text[i])))
+        {
+            error = "payload-too-large";
+            return false;
+        }
+    }
+    if(!appendEscapedByte(output, outputCapacity, pos, checksum) ||
+       !appendByte(output, outputCapacity, pos, ',') ||
+       !appendByte(output, outputCapacity, pos, pictureHex[0]) ||
+       !appendByte(output, outputCapacity, pos, pictureHex[1]) ||
+       !appendByte(output, outputCapacity, pos, suffixChecksum) ||
        !appendByte(output, outputCapacity, pos, '\r') ||
        !appendByte(output, outputCapacity, pos, '\0'))
     {
