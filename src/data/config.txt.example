@@ -11,6 +11,7 @@ Repeater=DIRECT
 Companion=CQCQCQ
 Offset=0.0
 useFastData=true
+useFastWebText=false
 useFastGPS=true
 UseManualLocation=false
 ManualLatitude=0.000000

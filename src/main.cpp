@@ -52,60 +52,7 @@ bool isPmuReady{false};
 bool isRadioReady{false};
 WebServer server(80);
 
-static const char HTML_INDEX[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8><title>T-Beam D-Star Beacon</title><style>
-body{font:15px Arial;margin:10px;max-width:920px;color:#111}button,input,select,textarea{font:inherit}button{margin:4px 4px 4px 0}label{display:block}input,select,textarea{width:100%;box-sizing:border-box;margin:2px 0 7px;padding:5px}input[type=checkbox]{width:auto}textarea{height:7em}fieldset{border:1px solid #bbb;margin:10px 0;padding:8px}legend{font-weight:bold}.p{display:none}.on{display:block}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.s,.note{color:#333;white-space:pre-line}.note{font-size:13px;margin:2px 0 7px}.chat{height:48vh;min-height:260px;overflow:auto;border:1px solid #bbb;background:#fafafa;padding:7px}.gpslog{height:32vh;min-height:170px;overflow:auto;border:1px solid #bbb;background:#fafafa;padding:7px;margin:8px 0;white-space:pre-line}.b{max-width:78%;margin:5px 0;padding:6px 8px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.rxm{background:#e9eef5;margin-right:auto}.txm{background:#e7f3e7;margin-left:auto}.meta{font-size:12px;color:#555;margin-bottom:2px}.empty{color:#666;padding:8px}.dest,.sendrow,.row{display:flex;gap:8px;align-items:center}.dest{margin-top:7px}.dest label{margin:0}.dest input{width:8.5em;margin:0}.sendrow{align-items:stretch}.sendrow label{flex:1}.sendrow button{width:auto;min-width:76px;padding:6px 12px}.msg{height:4.2em}.foot{margin-top:4px}.picgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pane{border:1px solid #bbb;padding:8px}.pic{width:100%;height:auto;max-width:320px;background:#eee;border:1px solid #bbb}.mini{width:5.5em}.grow{flex:1}.bar{height:8px;background:#ddd;margin:4px 0}.bar span{display:block;height:100%;background:#49795f;width:0}@media(max-width:720px){.g,.picgrid{display:block}.sendrow{display:flex}.dest,.row{flex-wrap:wrap}.b{max-width:92%}}
-</style></head><body><h2>T-Beam D-Star Beacon</h2><button id=mb onclick="tab('m')">Messages</button><button id=pb onclick="tab('p')">Pictures</button><button id=gb onclick="tab('g')">GPS</button><button id=cb onclick="tab('c')">Config</button>
-<section id=m class=p><form id=mf><input type=hidden name=AppPayloadToMode value=destination><div id=cl class=chat></div><div class=dest><label for=dc>Destination call sign</label><input id=dc name=DestinationCallsign maxlength=8 autocomplete=off autocapitalize=characters></div><div class=sendrow><label>Transmit Text<textarea class=msg name=AppMessage maxlength=128></textarea></label><button id=sb>Send</button></div><div><span id=cc class=s>0/128</span> <span id=ms class=s></span></div><div id=rt class="s foot"></div></form></section>
-<section id=p class=p><div class=picgrid><div class=pane><b>Received Picture</b><br><canvas id=prx class=pic width=320 height=240></canvas><div id=pm class=s></div><div id=pbar class=bar><span></span></div></div><div class=pane><b>Transmit Picture</b><br><canvas id=ptx class=pic width=320 height=240></canvas><form id=pf><label>Image file<input id=pfile type=file accept=image/*></label><div class=row><label class=grow>Destination call sign<input name=PictureDestination maxlength=8 autocomplete=off autocapitalize=characters></label><label class=mini>Picture #<input name=PictureNumber type=number min=0 max=255 value=68></label><label class=mini>Quality<select name=PictureQuality><option value=25>25%</option><option value=50>50%</option><option value=75 selected>75%</option></select></label><label class=mini>Size<select name=PictureSize><option value=160x120>160x120</option><option value=320x240 selected>320x240</option><option value=640x480>640x480</option></select></label></div><label>Attached message<input name=PictureMessage maxlength=80></label><label><input name=PictureUseGps type=checkbox> Current GPS position</label><button id=psb>Send Picture</button><span id=pts class=s></span></form></div></div></section>
-<section id=g class=p><form id=gf><div id=gs class=s></div><div id=gl class=gpslog></div><div class=g><label><input name=UseManualLocation type=checkbox> Use manual coordinates</label><span></span><label>Latitude<input name=ManualLatitude type=number step=.000001 min=-90 max=90></label><label>Longitude<input name=ManualLongitude type=number step=.000001 min=-180 max=180></label><label>Altitude ft<input name=ManualAltitudeFeet type=number step=1></label></div><button>Save GPS</button><span id=gpss class=s></span></form></section>
-<section id=c class=p><form id=cf><input type=hidden name=_form value=1>
-<fieldset><legend>D-Star</legend><div class=g><label>My call<input name=Callsign maxlength=8></label><label>Rig ID<input name=RigId maxlength=4></label><label>YOUR call<input name=Companion maxlength=8></label><label>RPT1<input name=Repeater maxlength=8></label><label>RPT2<input name=Destination maxlength=8></label></div></fieldset>
-<fieldset><legend>RF</legend><div class=g><label>RX MHz<input name=QRT></label><label>TX MHz, 0=simplex<input name=TxQRT></label><label>Trim kHz<input name=Offset type=number step=.001></label><label>Power dBm<input name=PWR type=number min=2 max=17></label><label><input name=useFastData type=checkbox> Fast data TX</label></div></fieldset>
-<fieldset><legend>DPRS Beacon</legend><div class=g><label>DPRS<input name=dprsMsg maxlength=67></label><label>Native DV<input name=dStarMsg maxlength=20></label><label>Beacon s<input name=BeaconInterval type=number></label><label>APRS SSID<input name=Suffix type=number min=0 max=15></label><label>APRS symbol<input name=aprsSymbol maxlength=2></label><label><input name=useFastGPS type=checkbox> Fast data GPS</label></div></fieldset>
-<fieldset><legend>WiFi</legend><div class=note>WiFi mode and network changes take effect after reboot. Client mode uses the SSID entered here and falls back to the local access point if it cannot connect.</div><div class=g><label>WiFi mode<select name=WifiMode><option value=ap>Access point</option><option value=client>Client with AP fallback</option></select></label><label>WiFi SSID<input name=WifiSsid maxlength=32></label><label>WiFi password<input name=WifiPassword type=password maxlength=64 placeholder="leave blank to keep current"></label><label>WiFi security<select name=WifiSecurity><option value=wpa2>WPA/WPA2 Personal</option><option value=open>Open</option></select></label><label><input name=WifiDhcp type=checkbox> Use DHCP</label><label>Static IP<input name=WifiStaticIp placeholder="192.168.1.50"></label><label>Gateway<input name=WifiGateway placeholder="192.168.1.1"></label><label>Subnet<input name=WifiSubnet placeholder="255.255.255.0"></label><label>DNS<input name=WifiDns placeholder="192.168.1.1"></label></div></fieldset>
-<fieldset><legend>Battery and Power</legend><div class=g><label>Battery<select name=BatteryProfile><option value=no-charge>No charging</option><option value=none>No battery</option><option value=lifepo4>LiFePO4 monitor</option><option value=lipo>LiPo/Li-ion</option></select></label><label><input name=BatteryChargingEnabled type=checkbox> Enable LiPo charge</label><label>Charge mV<select name=BatteryChargeVoltageMv><option>4000</option><option>4100</option><option>4200</option></select></label><label>Charge mA<input name=BatteryChargeCurrentMa type=number min=0 max=1000 step=25></label><label>USB limit mA<input name=VbusCurrentLimitMa type=number min=100 max=2000 step=100></label><label>Warn %<input name=LowBatteryWarnPercent type=number min=5 max=20></label><label>Shutdown %<input name=LowBatteryShutdownPercent type=number min=0 max=15></label></div><div id=ps class=s></div></fieldset>
-<button>Save</button><button type=button onclick=tt()>Native TX</button><span id=cs class=s></span></form></section><script>
-let D=document,T=0,L=0,G=0,W0={},B=[],MI=0,LP=0,PI=0,PK='',PP=0,RQ=75,TXI=0,TXIMG=0,F=x=>D.getElementById(x),N=x=>D.getElementsByName(x)[0];function tab(x){['m','p','g','c'].forEach(y=>F(y).className='p '+(x==y?'on':''));F('mb').disabled=x=='m';F('pb').disabled=x=='p';F('gb').disabled=x=='g';F('cb').disabled=x=='c';if(x=='c')lc();if(x=='g')lg();if(x=='p'){if(!L)lc();lp()}}function v(n,x){let e=N(n);if(e)e.value=x==null?'':x}function ch(n,x){let e=N(n);if(e)e.checked=!!x}
-function E(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function cc(){F('cc').textContent=(N('AppMessage').value.length||0)+'/128'}
-function wifiChanged(){return ['WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns'].some(k=>(N(k).value||'')!=(W0[k]||''))||N('WifiDhcp').checked!=!!W0.WifiDhcp}
-function fill(c){['Callsign','RigId','Companion','Repeater','Destination','QRT','TxQRT','Offset','PWR','dStarMsg','dprsMsg','BeaconInterval','Suffix','aprsSymbol','WifiMode','WifiSsid','WifiSecurity','WifiStaticIp','WifiGateway','WifiSubnet','WifiDns','BatteryChargeCurrentMa','VbusCurrentLimitMa','LowBatteryWarnPercent','LowBatteryShutdownPercent'].forEach(k=>v(k,c[k]));v('WifiPassword','');N('WifiPassword').placeholder=c.WifiPasswordSet?'leave blank to keep current':'not set';v('BatteryProfile',c.BatteryProfile||'no-charge');v('BatteryChargeVoltageMv',c.BatteryChargeVoltageMv||4200);ch('useFastData',c.useFastData);ch('useFastGPS',c.useFastGPS);ch('WifiDhcp',c.WifiDhcp!==false);ch('BatteryChargingEnabled',c.BatteryChargingEnabled);F('ps').textContent=(c.PowerStatus||'')+(c.PowerChargerEnabled?' charger enabled':(c.PowerDisableReason?' charger off: '+c.PowerDisableReason:''));W0={WifiMode:c.WifiMode||'ap',WifiSsid:c.WifiSsid||'',WifiSecurity:c.WifiSecurity||'wpa2',WifiDhcp:c.WifiDhcp!==false,WifiStaticIp:c.WifiStaticIp||'',WifiGateway:c.WifiGateway||'',WifiSubnet:c.WifiSubnet||'255.255.255.0',WifiDns:c.WifiDns||''};if(!T){v('DestinationCallsign',c.Companion||'CQCQCQ')}v('PictureDestination',c.Companion||'CQCQCQ')}async function lc(){let r=await fetch('/api/config');fill(await r.json());L=1}
-function fg(g){ch('UseManualLocation',g.UseManualLocation);v('ManualLatitude',g.ManualLatitude);v('ManualLongitude',g.ManualLongitude);v('ManualAltitudeFeet',g.ManualAltitudeFeet);F('gs').textContent='Active '+(g.ActiveLocationSource||'none')+': '+(g.ActiveLatitude||'0')+', '+(g.ActiveLongitude||'0')+' alt '+(g.ActiveAltitudeFeet||0)+' ft\nGPS sats '+(g.Satellites||0)+' HDOP '+(g.HDOP||'?')+' fix '+(g.GpsLocationValid?'yes':'no')+' age '+(g.GpsLocationAgeMs||-1)+' ms\nUTC '+((g.UtcDate||'')+' '+(g.UtcTime||'')).trim()+'\nNMEA chars '+(g.CharsProcessed||0)+' sentences '+(g.SentencesWithFix||0)+' bad '+(g.FailedChecksum||0);let a=g.RemoteGps||[],r=a.map(e=>(e.utc?e.utc+' ':'')+(e.call||'?')+' '+(e.hasPictureNumber?'pic '+e.pictureNumber+' ':'')+(e.position||'')+(e.hasRange?' '+e.distanceMi+' mi '+e.bearingDeg+' deg':'')+' '+(e.source||'')).join('\n');F('gl').textContent='Remote GPS '+(g.RemoteGpsStored||0)+'/'+(g.RemoteGpsCapacity||0)+(r?'\n'+r:'\nnone')}
-async function lg(){let r=await fetch('/api/gps');fg(await r.json());G=1}
-function uh(s){let a=new Uint8Array((s||'').length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(s.substr(i*2,2),16);return a}function hx(a){let h='0123456789ABCDEF',s='';for(let i=0;i<a.length;i++)s+=h[a[i]>>4]+h[a[i]&15];return s}
-const JZ=[0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63],JY=[16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99],JC=[17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99],BDY=[0,0,1,5,1,1,1,1,1,1,0,0,0,0,0,0,0],VDY=[0,1,2,3,4,5,6,7,8,9,10,11],BAY=[0,0,2,1,3,3,2,4,3,5,5,4,4,0,0,1,125],VAY=[1,2,3,0,4,17,5,18,33,49,65,6,19,81,97,7,34,113,20,50,129,145,161,8,35,66,177,193,21,82,209,240,36,51,98,114,130,9,10,22,23,24,25,26,37,38,39,40,41,42,52,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,225,226,227,228,229,230,231,232,233,234,241,242,243,244,245,246,247,248,249,250],BDC=[0,0,3,1,1,1,1,1,1,1,1,1,0,0,0,0,0],VDC=[0,1,2,3,4,5,6,7,8,9,10,11],BAC=[0,0,2,1,2,4,4,3,4,7,5,4,4,0,1,2,119],VAC=[0,1,2,3,17,4,5,33,49,6,18,65,81,7,97,113,19,34,50,129,8,20,66,145,161,177,193,9,35,51,82,240,21,98,114,209,10,22,36,52,225,37,241,23,24,25,26,38,39,40,41,42,53,54,55,56,57,58,67,68,69,70,71,72,73,74,83,84,85,86,87,88,89,90,99,100,101,102,103,104,105,106,115,116,117,118,119,120,121,122,130,131,132,133,134,135,136,137,138,146,147,148,149,150,151,152,153,154,162,163,164,165,166,167,168,169,170,178,179,180,181,182,183,184,185,186,194,195,196,197,198,199,200,201,202,210,211,212,213,214,215,216,217,218,226,227,228,229,230,231,232,233,234,242,243,244,245,246,247,248,249,250];
-function jq(q){q=Math.max(1,Math.min(100,Math.round(q)));let s=q<50?Math.floor(5000/q):200-q*2,f=a=>a.map(v=>Math.max(1,Math.min(255,Math.floor((v*s+50)/100))));return[f(JY),f(JC)]}
-function jht(b,v){let h={},c=0,k=0;for(let i=1;i<=16;i++){for(let j=0;j<b[i];j++)h[v[k++]]=[c++,i];c<<=1}return h}
-const HDY=jht(BDY,VDY),HAY=jht(BAY,VAY),HDC=jht(BDC,VDC),HAC=jht(BAC,VAC);
-function jseg(a,m,d){a.push(255,m,(d.length+2)>>8,(d.length+2)&255,...d)}function jdht(a,tc,th,b,v){jseg(a,196,[(tc<<4)|th,...b.slice(1),...v])}
-function jhead(q){let z=jq(q),y=z[0],c=z[1],a=[255,216];jseg(a,224,[74,70,73,70,0,1,1,0,0,1,0,1,0,0]);jseg(a,219,[0,...JZ.map(i=>y[i])]);jseg(a,219,[1,...JZ.map(i=>c[i])]);jseg(a,192,[8,0,16,0,16,3,1,34,0,2,17,1,3,17,1]);jdht(a,0,0,BDY,VDY);jdht(a,1,0,BAY,VAY);jdht(a,0,1,BDC,VDC);jdht(a,1,1,BAC,VAC);jseg(a,218,[3,1,0,2,17,3,17,0,63,0]);return new Uint8Array(a)}
-function jbw(){return{a:[],b:0,n:0,w:function(c,l){for(let i=l-1;i>=0;i--){this.b=(this.b<<1)|((c>>i)&1);if(++this.n==8){this.a.push(this.b);if(this.b==255)this.a.push(0);this.b=0;this.n=0}}},f:function(){if(this.n){this.b=(this.b<<(8-this.n))|((1<<(8-this.n))-1);this.a.push(this.b);if(this.b==255)this.a.push(0)}return new Uint8Array(this.a)}}}
-let JCO=[];for(let u=0;u<8;u++){JCO[u]=[];for(let x=0;x<8;x++)JCO[u][x]=Math.cos(((2*x+1)*u*Math.PI)/16)}
-function jdct(s,q){let o=new Array(64);for(let v=0;v<8;v++)for(let u=0;u<8;u++){let m=0;for(let y=0;y<8;y++)for(let x=0;x<8;x++)m+=(s[y*8+x]-128)*JCO[u][x]*JCO[v][y];let cu=u?1:.70710678118,cv=v?1:.70710678118;o[v*8+u]=Math.round(.25*cu*cv*m/q[v*8+u])}return o}
-function jcat(v){let a=Math.abs(v),n=0;while(a){n++;a>>=1}return n}function jamb(v,n){return v>=0?v:(1<<n)+v-1}
-function jeb(co,dc,hd,ha,bw){let d=co[0]-dc,n=jcat(d),h=hd[n];bw.w(h[0],h[1]);if(n)bw.w(jamb(d,n),n);let z=0;for(let i=1;i<64;i++){let v=co[JZ[i]];if(v==0){z++;continue}while(z>15){h=ha[240];bw.w(h[0],h[1]);z-=16}n=jcat(v);h=ha[z*16+n];bw.w(h[0],h[1]);bw.w(jamb(v,n),n);z=0}if(z){h=ha[0];bw.w(h[0],h[1])}return co[0]}
-function jscan(img,q){let z=jq(q),Y=new Array(256),CB=new Array(64),CR=new Array(64),Cb=new Array(256),Cr=new Array(256);for(let i=0,p=0;i<256;i++,p+=4){let r=img[p],g=img[p+1],b=img[p+2];Y[i]=.299*r+.587*g+.114*b;Cb[i]=-.168736*r-.331264*g+.5*b+128;Cr[i]=.5*r-.418688*g-.081312*b+128}for(let y=0;y<8;y++)for(let x=0;x<8;x++){let p=(y*2)*16+x*2;CB[y*8+x]=(Cb[p]+Cb[p+1]+Cb[p+16]+Cb[p+17])*.25;CR[y*8+x]=(Cr[p]+Cr[p+1]+Cr[p+16]+Cr[p+17])*.25}let bw=jbw(),dy=0,dc1=0,dc2=0,blk=new Array(64),pos=[[0,0],[8,0],[0,8],[8,8]];for(let k=0;k<4;k++){let ox=pos[k][0],oy=pos[k][1];for(let y=0;y<8;y++)for(let x=0;x<8;x++)blk[y*8+x]=Y[(oy+y)*16+ox+x];dy=jeb(jdct(blk,z[0]),dy,HDY,HAY,bw)}dc1=jeb(jdct(CB,z[1]),dc1,HDC,HAC,bw);dc2=jeb(jdct(CR,z[1]),dc2,HDC,HAC,bw);return bw.f()}
-let JH={};function jh(q){q=Math.max(1,Math.min(100,parseInt(q||75)));return JH[q]||(JH[q]=jhead(q))}
-async function dt(t){try{let bl=new Blob([jh(RQ),uh(t.hex),new Uint8Array([255,217])],{type:'image/jpeg'}),bm=await createImageBitmap(bl),c=F('prx');c.getContext('2d').drawImage(bm,t.x*16,t.y*16,16,16);if(bm.close)bm.close()}catch(e){}}
-function rq(r){let o=r&7;return o==0?25:(o==1?50:75)}
-function rp(m){let cv=F('prx'),c=cv.getContext('2d'),w=m.width||320,h=m.height||240;if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h;if(!m.enabled){F('pm').textContent='Picture PSRAM unavailable';return}RQ=m.quality||rq(m.record||10);let k=[m.sequence,m.record,w,h].join('|');if(k!=PK){PK=k;PI=0;c.fillStyle='#eee';c.fillRect(0,0,w,h)}let pct=m.tileCount?Math.round(100*(m.receivedTiles||0)/m.tileCount):0;F('pbar').firstChild.style.width=pct+'%';F('pm').textContent='From: '+(m.source||'')+'  To: '+(m.destination||'')+'  '+(m.utc||'')+'\nPicture '+(m.sequence||0)+' record '+(m.record||0)+' '+w+'x'+h+' q'+RQ+' tiles '+(m.receivedTiles||0)+'/'+(m.tileCount||0)+' '+pct+'%\nmessage: '+(m.message||'')+'\ngps: '+(m.gps||'')+(m.metadata?'\nmetadata: '+m.metadata:'')+'\nrx frames '+(m.frameCount||0)+', meta '+(m.metadataCount||0)+', bad '+(m.rejectedCount||0)+', tx '+(m.txTileCount||0)}
-async function lp(){if(PP)return;PP=1;try{let m=await (await fetch('/api/picture')).json();rp(m);let loops=0;while(m.enabled&&(m.newestTileUpdateId||0)>PI&&loops++<8){let t=await (await fetch('/api/picture/tiles?after='+PI+'&limit='+(m.tileBatchDefaultLimit||16))).json();for(let z of (t.tiles||[]))await dt(z);PI=t.nextAfter||PI;if(!t.hasMore)break}}catch(e){}PP=0}
-function ps(){let s=N('PictureSize').value||'320x240',q=parseInt(N('PictureQuality').value||75),o=q==25?0:(q==50?1:2),r=0,w=320,h=240,ty=15;if(s=='160x120'){w=160;h=128;ty=8;r=o}else if(s=='640x480'){w=640;h=480;ty=30;r=16+o}else{r=8+o}return{s,w,h,tx:w/16,ty,record:r,quality:q}}
-function fit(img){let P=ps(),c=F('ptx'),x=c.getContext('2d');c.width=P.w;c.height=P.h;x.fillStyle='#fff';x.fillRect(0,0,P.w,P.h);let s=Math.min(P.w/img.width,P.h/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,(P.w-w)/2,(P.h-h)/2,w,h);TXI=1}
-F('pfile').onchange=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;let im=new Image;im.onload=()=>{TXIMG=im;fit(im);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f)}
-async function tileScan(sx,sy,q,max){let x=F('ptx').getContext('2d');for(let qq=q;qq>=25;qq-=10){let sc=jscan(x.getImageData(sx,sy,16,16).data,qq);if(sc.length<=max)return sc;await new Promise(r=>setTimeout(r,0))}throw Error('tile too large')}
-function dm(v,w,n){let a=Math.abs(v),d=Math.floor(a),m=(a-d)*60;return String(d).padStart(w,'0')+m.toFixed(2).padStart(5,'0')+(v>=0?n[0]:n[1])}
-function dprs(g,call){let la=parseFloat(g.GpsLatitude),lo=parseFloat(g.GpsLongitude);if(!g.GpsLocationValid||!isFinite(la)||!isFinite(lo))return'';return(call||'N0CALL')+'>API31,DSTAR*:!'+dm(la,2,'NS')+'/'+dm(lo,3,'EW')+'>/RS-MS1A TX Picture'}
-async function picGps(){if(!N('PictureUseGps').checked)return'';let g=await (await fetch('/api/gps')).json();if(!L)await lc();return dprs(g,N('Callsign').value||'N0CALL')}
-function csn(s,d){s=String(s||d||'').trim().toUpperCase().slice(0,8);return s||d}function bhex(n){return (n&255).toString(16).toUpperCase().padStart(2,'0')}function ebyte(a,b){if(b==0||b==13||b==17||b==19||b==26||b==36||b==44||b==231||b==239||b==253||b==254||b==255)a.push(239,b^128);else a.push(b)}function pctl(src,dst,n){let h=bhex(n),c=88;for(let x of src+dst+h)c=(c+x.charCodeAt(0))&255;return h+bhex(c)}function pfrm(src,dst,n,r,x,y,scan){let pre='$$Pic,'+src+','+dst+','+pctl(src,dst,n),a=[];for(let c of pre)a.push(c.charCodeAt(0)&255);let s=(r+x+y)&255;ebyte(a,r);ebyte(a,x);ebyte(a,y);for(let b of scan){s=(s+b)&255;ebyte(a,b)}ebyte(a,s);a.push(13);return new Uint8Array(a)}
-async function upic(blob,P,gps){let q=new URLSearchParams;q.set('DestinationCallsign',csn(N('PictureDestination').value,'CQCQCQ'));q.set('PictureNumber',N('PictureNumber').value||68);q.set('UseFastData','true');q.set('TileCount',P.tx*P.ty);q.set('Message',N('PictureMessage').value||'');q.set('Gps',gps||'');let fd=new FormData;fd.append('Stream',blob,'picture.bin');let r=await fetch('/api/picture/tx/upload?'+q.toString(),{method:'POST',body:fd}),j={};try{j=await r.json()}catch(z){}if(!r.ok)throw Error(j.error||'upload failed');return j}
-async function stx(e){e.preventDefault();let st=F('pts'),bt=F('psb');if(!TXI){st.textContent='choose an image';return}bt.disabled=true;try{if(!L)await lc();let P=ps();if(P.record==null||P.w%16||P.h%16)throw Error('picture size not supported yet');let m=await (await fetch('/api/picture')).json(),max=m.maxTilePayloadBytes||1450,cap=m.txStreamCapacityBytes||1048576,q=P.quality,gps=await picGps(),total=P.tx*P.ty,src=csn(N('Callsign').value,'N0CALL'),dst=csn(N('PictureDestination').value,'CQCQCQ'),num=parseInt(N('PictureNumber').value||68)&255,chunks=[],bytes=0,sent=0;for(let y=0;y<P.ty;y++)for(let x=0;x<P.tx;x++){st.textContent='encoding tile '+(sent+1)+'/'+total;let scan=await tileScan(x*16,y*16,q,max),fr=pfrm(src,dst,num,P.record,x,y,scan);bytes+=fr.length;if(bytes>cap)throw Error('picture too large for PSRAM stream');chunks.push(fr);sent++}st.textContent='uploading '+Math.round(bytes/1024)+' KB';await upic(new Blob(chunks,{type:'application/octet-stream'}),P,gps);st.textContent='transmitting '+sent+' tiles';let sr=await fetch('/api/picture/tx/start',{method:'POST'}),sj={};try{sj=await sr.json()}catch(z){}if(!sr.ok)throw Error(sj.error||'start failed');st.textContent='transmitting picture '+(N('PictureNumber').value||68)}catch(ex){st.textContent='stopped: '+ex.message}bt.disabled=false}
-F('pf').onsubmit=stx;N('PictureSize').onchange=()=>{if(TXIMG)fit(TXIMG)};
-function cu(){return '/api/chat?after='+MI}function mt(e){let t=e.t?e.t+' - ':'';let s=e.status&&e.status!='queued'?' '+e.status:'';return t+(e.dir=='tx'?'To: ':'From: ')+(e.call||'')+s}
-function rc(m){if((m.NewestChatId||0)<MI){MI=0;B=[];return}let b=F('cl'),stick=b.scrollHeight-b.scrollTop-b.clientHeight<28,a=m.LastAppReceivedMillis?Math.max(0,Math.round(((m.NowMillis||0)-m.LastAppReceivedMillis)/1000))+'s ago':'none',rows=m.entries||[];if((m.AfterId||0)==0)B=[];rows.forEach(e=>{let i=B.findIndex(x=>x.id==e.id);if(i>=0)B[i]=e;else B.push(e);if(e.id>MI)MI=e.id});B.sort((a,b)=>(a.id||0)-(b.id||0));let max=m.ChatCapacity||256;if(B.length>max)B=B.slice(B.length-max);b.innerHTML=B.length?B.map(e=>'<div class="b '+(e.dir=='tx'?'txm':'rxm')+'"><div class=meta>'+E(mt(e))+'</div><div>'+E(e.text||'')+'</div></div>').join(''):'<div class=empty>No messages</div>';if(stick)b.scrollTop=b.scrollHeight;let raw=m.AppDataRxLastRaw?('\nlast raw '+(m.AppDataRxLastKind||'?')+': '+m.AppDataRxLastRaw):'';F('rt').textContent='RX '+(m.RXFrequency||'?')+' / TX '+(m.TXFrequency||'?')+' MHz '+(m.Duplex?'duplex':'simplex')+', max '+(m.MaxChars||128)+' chars\nlast text '+a+', msg '+(m.AppReceivedCount||0)+', raw '+(m.AppDataRxLineCount||0)+', other '+(m.AppDataRxNonTextLineCount||0)+', bad '+(m.AppDataRxRejectedLineCount||0)+', ignored '+(m.AppDataRxIgnoredLineCount||0)+', pending '+(m.AppDataRxPendingLen||0)+raw;if(!T)v('DestinationCallsign',m.DestinationCallsign||'CQCQCQ');cc()}
-async function lm(){if(LP)return;LP=1;try{let r=await fetch(cu());rc(await r.json())}catch(e){}LP=0}
-async function post(f,u,s){F(s).textContent='working';let r=await fetch(u,{method:'POST',body:new URLSearchParams(new FormData(F(f)))}),j={};try{j=await r.json()}catch(e){}F(s).textContent=r.ok?(j.queued===false?'not queued':'ok'):'failed';return j}F('mf').onsubmit=async e=>{e.preventDefault();let ta=N('AppMessage'),st=F('ms'),btn=F('sb');if(!ta.value.trim()){st.textContent='empty';return}btn.disabled=true;st.textContent='sending';try{let r=await fetch(cu(),{method:'POST',body:new URLSearchParams(new FormData(F('mf')))}),j={};try{j=await r.json()}catch(x){}if(r.ok&&j.queued){ta.value='';T=0;st.textContent=''}else st.textContent=j.error||'not sent';if(j.entries)rc(j);else lm()}catch(x){st.textContent='failed'}btn.disabled=false;cc()};F('cf').onsubmit=async e=>{e.preventDefault();if(!L)await lc();let wc=wifiChanged(),j=await post('cf','/api/config','cs');if(j.Callsign)fill(j);if(wc)F('cs').textContent='saved; reboot to apply WiFi'};F('gf').onsubmit=async e=>{e.preventDefault();let fd=new FormData(F('gf'));fd.set('UseManualLocation',N('UseManualLocation').checked?'true':'false');F('gpss').textContent='saving';let r=await fetch('/api/gps',{method:'POST',body:new URLSearchParams(fd)});F('gpss').textContent=r.ok?'saved':'save failed';fg(await r.json())};F('mf').oninput=()=>{T=1;cc()};N('AppMessage').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();F('mf').requestSubmit()}};async function tt(){await fetch('/api/testtx',{method:'POST'});F('cs').textContent='TX requested'}tab('m');lm();setInterval(lm,1000);setInterval(()=>{if(F('g').className.indexOf('on')>0)lg()},5000);
-setInterval(()=>{if(F('p').className.indexOf('on')>0)lp()},1500);
-</script></body></html>)HTML";
+#include "web_index_generated.h"
 
 static constexpr uint16_t RX_SCREEN_TIMEOUT_SECONDS{10};
 uint16_t m_RXDataShownSeconds{0};
@@ -140,6 +87,9 @@ static constexpr uint16_t PICTURE_RX_LINE_IDLE_TIMEOUT_MS{5000};
 static constexpr size_t PICTURE_TX_STREAM_BUFFER_SIZE{1048576};
 static constexpr uint16_t REMOTE_GPS_LOG_PSRAM_COUNT{128};
 static constexpr uint8_t REMOTE_GPS_LOG_FALLBACK_COUNT{8};
+static constexpr uint8_t USER_BUTTON_PIN{38};
+static constexpr uint16_t USER_BUTTON_DEBOUNCE_MS{50};
+static constexpr uint16_t USER_BUTTON_BEACON_COOLDOWN_MS{1500};
 // Conservative firmware lockout: do not use the T-Beam as a recovery charger
 // for a deeply discharged LiPo/Li-ion cell.
 static constexpr uint16_t LIPO_CHARGE_MIN_MV{3000};
@@ -352,6 +302,7 @@ struct BeaconConfig
     uint8_t txPower{5};
     String aprsSymbol{"/["};
     bool isFastDataEnabled{false};
+    bool isWebTextFastDataEnabled{false};
     bool isFastGPSEnabled{false};
     bool useManualLocation{false};
     double manualLatitude{0.0};
@@ -523,6 +474,25 @@ uint8_t chargeVoltageToAxp2101(uint16_t voltageMv)
     }
 }
 
+uint16_t chargeVoltageFromAxp2101(uint8_t setting)
+{
+    switch(setting)
+    {
+    case XPOWERS_AXP2101_CHG_VOL_4V:
+        return 4000;
+    case XPOWERS_AXP2101_CHG_VOL_4V1:
+        return 4100;
+    case XPOWERS_AXP2101_CHG_VOL_4V2:
+        return 4200;
+    case XPOWERS_AXP2101_CHG_VOL_4V35:
+        return 4350;
+    case XPOWERS_AXP2101_CHG_VOL_4V4:
+        return 4400;
+    default:
+        return 0;
+    }
+}
+
 uint16_t safeChargeCurrentMa(uint16_t requestedMa)
 {
     static const uint16_t allowed[] = {0, 100, 125, 150, 175, 200, 300, 400, 500, 600, 700, 800, 900, 1000};
@@ -573,6 +543,14 @@ uint8_t chargeCurrentToAxp2101(uint16_t currentMa)
     }
 }
 
+uint16_t chargeCurrentFromAxp2101(uint8_t setting)
+{
+    static const uint16_t currentMa[] = {
+        0, 0, 0, 0, 100, 125, 150, 175, 200, 300, 400, 500, 600, 700, 800, 900, 1000
+    };
+    return setting < (sizeof(currentMa) / sizeof(currentMa[0])) ? currentMa[setting] : 0;
+}
+
 uint16_t safeVbusCurrentLimitMa(uint16_t requestedMa)
 {
     static const uint16_t allowed[] = {100, 500, 900, 1000, 1500, 2000};
@@ -605,6 +583,12 @@ uint8_t vbusCurrentLimitToAxp2101(uint16_t limitMa)
     default:
         return XPOWERS_AXP2101_VBUS_CUR_LIM_500MA;
     }
+}
+
+uint16_t vbusCurrentLimitFromAxp2101(uint8_t setting)
+{
+    static const uint16_t currentMa[] = {100, 500, 900, 1000, 1500, 2000};
+    return setting < (sizeof(currentMa) / sizeof(currentMa[0])) ? currentMa[setting] : 0;
 }
 
 void setPowerDisableReason(const char* reason)
@@ -1064,7 +1048,6 @@ bool freshPendingPictureGps()
            m_pictureRxPendingGps[0] != '\0' &&
            millis() - m_pictureRxPendingGpsMillis < 60000UL;
 }
-
 void clearPendingPictureGps()
 {
     m_pictureRxPendingGps[0] = '\0';
@@ -1926,6 +1909,11 @@ void applyConfigValue(const String& key, String value, BeaconConfig& cfg)
         cfg.isFastDataEnabled = parseBoolValue(value, cfg.isFastDataEnabled);
         return;
     }
+    if(key == "useFastWebText")
+    {
+        cfg.isWebTextFastDataEnabled = parseBoolValue(value, cfg.isWebTextFastDataEnabled);
+        return;
+    }
     if(key == "useFastGPS")
     {
         cfg.isFastGPSEnabled = parseBoolValue(value, cfg.isFastGPSEnabled);
@@ -2615,7 +2603,7 @@ bool triggerTestTransmission(const char* source)
     return isPTTPressed;
 }
 
-// Serve config values as JSON — useful for debugging from curl.
+// Serve config values as JSON; useful for debugging from curl.
 uint16_t appDataPayloadCapacityBytesFor(bool useFastData)
 {
     static constexpr uint16_t RESERVED_NATIVE_DV_FRAMES{10};
@@ -2632,6 +2620,11 @@ uint16_t appDataPayloadCapacityBytesFor(bool useFastData)
 uint16_t appDataPayloadCapacityBytes()
 {
     return appDataPayloadCapacityBytesFor(false);
+}
+
+uint16_t webTextPayloadCapacityBytes()
+{
+    return appDataPayloadCapacityBytesFor(config.isWebTextFastDataEnabled);
 }
 
 bool triggerQueuedTransmission(const char* source, bool includeNativeDvText = true)
@@ -3342,6 +3335,7 @@ void handleApiConfig()
     printJsonStringField(webResponse, "dprsMsg", config.dprsMsg);
     printJsonNumberField(webResponse, "BeaconInterval", config.beaconInterval);
     printJsonBoolField(webResponse, "useFastData", config.isFastDataEnabled);
+    printJsonBoolField(webResponse, "useFastWebText", config.isWebTextFastDataEnabled);
     printJsonBoolField(webResponse, "useFastGPS", config.isFastGPSEnabled);
     printJsonBoolField(webResponse, "UseManualLocation", config.useManualLocation);
     webResponse.printf("\"ManualLatitude\":\"%.6f\",", config.manualLatitude);
@@ -3365,6 +3359,18 @@ void handleApiConfig()
     printJsonNumberField(webResponse, "LowBatteryShutdownPercent", config.lowBatteryShutdownPercent);
     printJsonStringField(webResponse, "PowerStatus", powerStatusText());
     printJsonBoolField(webResponse, "PowerChargerEnabled", m_effectiveBatteryChargingAllowed);
+    printJsonBoolField(webResponse, "PowerPmuReady", isPmuReady);
+    printJsonBoolField(webResponse, "PowerBatteryPresent", isPmuReady && power->isBatteryConnect());
+    printJsonBoolField(webResponse, "PowerVbusPresent", isPmuReady && power->isVbusIn());
+    printJsonBoolField(webResponse, "PowerCharging", isPmuReady && power->isCharging());
+    printJsonBoolField(webResponse, "PowerDischarging", isPmuReady && power->isDischarge());
+    printJsonNumberField(webResponse, "BatteryPercent", (isPmuReady && power->isBatteryConnect()) ? power->getBatteryPercent() : -1);
+    printJsonNumberField(webResponse, "BatteryVoltageMv", (isPmuReady && power->isBatteryConnect()) ? power->getBattVoltage() : 0);
+    printJsonNumberField(webResponse, "VbusVoltageMv", isPmuReady ? power->getVbusVoltage() : 0);
+    printJsonNumberField(webResponse, "SystemVoltageMv", isPmuReady ? power->getSystemVoltage() : 0);
+    printJsonNumberField(webResponse, "ChargeCurrentSettingMa", isPmuReady ? chargeCurrentFromAxp2101(power->getChargerConstantCurr()) : 0);
+    printJsonNumberField(webResponse, "ChargeTargetVoltageSettingMv", isPmuReady ? chargeVoltageFromAxp2101(power->getChargeTargetVoltage()) : 0);
+    printJsonNumberField(webResponse, "VbusCurrentLimitSettingMa", isPmuReady ? vbusCurrentLimitFromAxp2101(power->getVbusCurrentLimit()) : 0);
     printJsonStringField(webResponse, "PowerDisableReason", m_lastPowerDisableReason, false);
     webResponse.print('}');
     sendBufferedResponse(200, "application/json");
@@ -3568,8 +3574,9 @@ void writeDebugJson(bool queued = false, bool includeQueued = false, int code = 
     printJsonStringField(webResponse, "AppDataTxEscaped", String(m_appDataTxEscaped));
     printJsonStringField(webResponse, "AppDataTxHex", String(m_appDataTxHex));
     printJsonNumberField(webResponse, "NowMillis", millis());
-    printJsonNumberField(webResponse, "AppMaxBytes", min(static_cast<uint16_t>(RSMS1A_WEB_TEXT_MAX), appDataPayloadCapacityBytes()));
-    printJsonNumberField(webResponse, "AppRfCapacityBytes", appDataPayloadCapacityBytes());
+    printJsonNumberField(webResponse, "AppMaxBytes", min(static_cast<uint16_t>(RSMS1A_WEB_TEXT_MAX), webTextPayloadCapacityBytes()));
+    printJsonNumberField(webResponse, "AppRfCapacityBytes", webTextPayloadCapacityBytes());
+    printJsonBoolField(webResponse, "AppUseFastDataDefault", config.isWebTextFastDataEnabled);
     printJsonStringField(webResponse, "NativeSendText", config.dStarMsg);
     printJsonStringField(webResponse, "NativeReceivedText", currentReceivedDStarMessage());
     printJsonNumberField(webResponse, "LastNativeReceivedMillis", m_lastRxMessageMillis);
@@ -3616,7 +3623,8 @@ void writeChatJson(bool queued = false, bool includeQueued = false, int code = 2
     printJsonNumberField(webResponse, "ChatStored", m_rsMs1aChatLog.size());
     printJsonNumberField(webResponse, "NewestChatId", m_rsMs1aChatLog.newestId());
     printJsonNumberField(webResponse, "AfterId", afterId);
-    printJsonNumberField(webResponse, "AppRfCapacityBytes", appDataPayloadCapacityBytes());
+    printJsonNumberField(webResponse, "AppRfCapacityBytes", webTextPayloadCapacityBytes());
+    printJsonBoolField(webResponse, "AppUseFastDataDefault", config.isWebTextFastDataEnabled);
     printJsonStringField(webResponse, "AppDataRxLastKind", String(m_appDataRxLastKind));
     printJsonStringField(webResponse, "AppDataRxLastRaw", String(m_appDataRxLastEscaped));
     webResponse.printf("\"RXFrequency\":\"%.3f\",", receiveFrequencyMHz());
@@ -3759,6 +3767,7 @@ void writePictureJson(bool queued = false, bool includeQueued = false, int code 
     printJsonStringField(webResponse, "AppDataRxLastEscaped", String(m_appDataRxLastEscaped));
     printJsonStringField(webResponse, "AppDataRxLastMalformedReason", String(m_appDataRxLastMalformedReason));
     printJsonBoolField(webResponse, "useFastDataDefault", config.isFastDataEnabled);
+    printJsonBoolField(webResponse, "useFastWebTextDefault", config.isWebTextFastDataEnabled);
     printJsonNumberField(webResponse, "TxPendingFrames", txQueue == nullptr ? 0 : uxQueueMessagesWaiting(txQueue));
     printJsonBoolField(webResponse, "PttActive", isPTTPressed);
     printJsonBoolField(webResponse, "RadioActive", m_isRxOrTxActive);
@@ -4159,8 +4168,11 @@ void handleApiMessagePost(bool chatResponse = false)
 
     String payloadToMode = server.hasArg("AppPayloadToMode") ? server.arg("AppPayloadToMode") : "";
     String payloadTo = server.hasArg("AppPayloadTo") ? server.arg("AppPayloadTo") : "";
-    bool appUseFastData = server.hasArg("AppUseFastData") &&
-                          (server.arg("AppUseFastData") == "true" || server.arg("AppUseFastData") == "on" || server.arg("AppUseFastData") == "1");
+    bool appUseFastData = config.isWebTextFastDataEnabled;
+    if(server.hasArg("AppUseFastData"))
+    {
+        appUseFastData = parseBoolValue(server.arg("AppUseFastData"), appUseFastData);
+    }
     String error;
     uint16_t payloadBytes{0};
     bool queued = queueRsMs1aTextMessage(config.companion, message, payloadToMode, payloadTo, appUseFastData, error, payloadBytes);
@@ -4240,6 +4252,7 @@ bool writeConfigFile(const BeaconConfig& cfg, String& error)
     file.printf("Offset=%.3f\n", cfg.offset);
     writeConfigString(file, "aprsSymbol", cfg.aprsSymbol);
     writeConfigBool(file, "useFastData", cfg.isFastDataEnabled);
+    writeConfigBool(file, "useFastWebText", cfg.isWebTextFastDataEnabled);
     writeConfigBool(file, "useFastGPS", cfg.isFastGPSEnabled);
     writeConfigBool(file, "UseManualLocation", cfg.useManualLocation);
     file.printf("ManualLatitude=%.6f\n", cfg.manualLatitude);
@@ -4336,6 +4349,15 @@ void applyPostParameters(BeaconConfig& next)
     else if(fullFormPost)
     {
         next.isFastDataEnabled = false;
+    }
+
+    if(server.hasArg("useFastWebText"))
+    {
+        next.isWebTextFastDataEnabled = parseBoolValue(server.arg("useFastWebText"), true);
+    }
+    else if(fullFormPost)
+    {
+        next.isWebTextFastDataEnabled = false;
     }
 
     if(server.hasArg("useFastGPS"))
@@ -4923,11 +4945,14 @@ void bluetoothTask(void* /*parameters*/)
 void setup()
 {
     pinMode(BUILTIN_LED, OUTPUT);
+    // GPIO34-39 are input-only on ESP32; IO38 relies on the T-Beam button circuit pull-up.
+    pinMode(USER_BUTTON_PIN, INPUT_PULLUP);
     Serial.begin(115200);
     Serial.printf("[boot] heap free=%u largest=%u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    Serial.printf("[button] IO%u active-low manual DPRS beacon button enabled\n", USER_BUTTON_PIN);
     setupMemoryBuffers();
     gpsSerial.begin(9600, SERIAL_8N1, GPS_TX, GPS_RX);
-    // We only use Classic BT (SPP) — release BLE host + controller memory before BT init.
+    // We only use Classic BT (SPP); release BLE host + controller memory before BT init.
     // Must be called before serialBT.begin() / esp_bt_controller_init().
     // Frees ~30-70 KB of heap that would otherwise be reserved for the BLE stack.
     esp_bt_mem_release(ESP_BT_MODE_BLE);
@@ -5015,6 +5040,80 @@ String formatDPRSString(String callsign, String symbol, double lat, double lon, 
                   + "\r");
 }
 
+String dprsSourceCallsign()
+{
+    return config.callsign +
+           (config.callsignSuffix.isEmpty() ? "" : ("-" + config.callsignSuffix));
+}
+
+bool queueDprsBeacon(const char* source)
+{
+    if(txQueue == nullptr)
+    {
+        Serial.printf("[beacon] %s beacon ignored: TX queue unavailable\n", source);
+        return false;
+    }
+    if(isPTTPressed || m_pictureTxStreamActive)
+    {
+        Serial.printf("[beacon] %s beacon ignored: transmitter busy\n", source);
+        return false;
+    }
+    if(!hasUsableLocation())
+    {
+        Serial.printf("[beacon] %s beacon ignored: no usable GPS/manual location\n", source);
+        return false;
+    }
+
+    prepareDPRS(formatDPRSString(dprsSourceCallsign(),
+                                 config.aprsSymbol,
+                                 activeLatitude(),
+                                 activeLongitude(),
+                                 activeAltitudeFeet(),
+                                 config.dprsMsg));
+    Serial.printf("[beacon] %s DPRS beacon queued for %.6f, %.6f\n",
+                  source, activeLatitude(), activeLongitude());
+    return true;
+}
+
+void serviceUserButton()
+{
+    static bool lastRawPressed{false};
+    static bool stablePressed{false};
+    static uint32_t lastRawChangeMillis{0};
+    static uint32_t lastBeaconMillis{0};
+
+    bool rawPressed = digitalRead(USER_BUTTON_PIN) == LOW;
+    uint32_t now = millis();
+    if(rawPressed != lastRawPressed)
+    {
+        lastRawPressed = rawPressed;
+        lastRawChangeMillis = now;
+    }
+    if(now - lastRawChangeMillis < USER_BUTTON_DEBOUNCE_MS)
+    {
+        return;
+    }
+    if(rawPressed == stablePressed)
+    {
+        return;
+    }
+
+    stablePressed = rawPressed;
+    if(!stablePressed)
+    {
+        return;
+    }
+    if(now - lastBeaconMillis < USER_BUTTON_BEACON_COOLDOWN_MS)
+    {
+        Serial.println("[button] IO38 manual beacon ignored: cooldown");
+        return;
+    }
+    if(queueDprsBeacon("IO38"))
+    {
+        lastBeaconMillis = now;
+    }
+}
+
 
 void resetTXData()
 {
@@ -5082,11 +5181,15 @@ void handleSerialCommand(const String& cmd)
             m_lastPowerDisableReason);
         if(isPmuReady)
         {
-            Serial.printf("[status] Battery=%s batt=%u mV vbus=%u mV sys=%u mV\n",
+            Serial.printf("[status] Battery=%s pct=%d batt=%u mV vbus=%u mV sys=%u mV chargeSet=%u mA target=%u mV vbusLimit=%u mA\n",
                 power->isBatteryConnect() ? "present" : "not-present",
+                power->isBatteryConnect() ? power->getBatteryPercent() : -1,
                 power->getBattVoltage(),
                 power->getVbusVoltage(),
-                power->getSystemVoltage());
+                power->getSystemVoltage(),
+                chargeCurrentFromAxp2101(power->getChargerConstantCurr()),
+                chargeVoltageFromAxp2101(power->getChargeTargetVoltage()),
+                vbusCurrentLimitFromAxp2101(power->getVbusCurrentLimit()));
         }
     }
     else if(cmd == "reboot" || cmd == "r")
@@ -5111,6 +5214,7 @@ void loop()
     maintainWifi();
     flushStaleRsMs1aRxLine();
     servicePictureTxStream();
+    serviceUserButton();
 
     // Handle serial console commands
     static String serialBuf;
@@ -5188,13 +5292,7 @@ void loop()
         }
         if(shouldBeacon)
         {
-            prepareDPRS(formatDPRSString(config.callsign +
-                                         (config.callsignSuffix.isEmpty() ? "" : ("-" + config.callsignSuffix)),
-                                         config.aprsSymbol,
-                                         activeLatitude(),
-                                         activeLongitude(),
-                                         activeAltitudeFeet(),
-                                         config.dprsMsg));
+            queueDprsBeacon("scheduled");
         }
     }
     if(txQueue != nullptr && uxQueueMessagesWaiting(txQueue) && !isPTTPressed && !m_pictureTxStreamActive)

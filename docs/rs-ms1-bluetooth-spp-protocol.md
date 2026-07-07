@@ -18,7 +18,7 @@ Do not collapse these into one concept:
 | RS-MS1 picture | App-to-app image transfer | Parsed/documented separately from text |
 | D-Star fill/sync frames | RF transport idle/sync/settling frames | Not part of the RS-MS1 payload |
 
-The T-Beam web Messages tab sends RS-MS1 text over normal D-Star DV slow app data. The Bluetooth RS-MS1 bridge remains separate and should continue to pass app traffic through without changing the RS-MS1 payload grammar.
+The T-Beam web Messages tab sends RS-MS1 text over D-Star DV app data, defaulting to normal data unless web text fast-data TX is enabled. The Bluetooth RS-MS1 bridge remains separate and should continue to pass app traffic through without changing the RS-MS1 payload grammar.
 
 ## Text Frames
 
@@ -229,7 +229,7 @@ The web Messages parser should classify these as non-message app data. They shou
 
 ## RF Transport And Fill Padding
 
-The RS-MS1 text frame is an app-level byte stream. It is then segmented into D-Star DV slow app-data frames for RF transmission.
+The RS-MS1 text frame is an app-level byte stream. It is then segmented into D-Star DV app-data frames for RF transmission. Web-originated text defaults to normal DV app data, but can be sent with D-Star DV Fast Data when explicitly enabled.
 
 Normal web-originated text now transmits with no extra D-Star fill padding:
 

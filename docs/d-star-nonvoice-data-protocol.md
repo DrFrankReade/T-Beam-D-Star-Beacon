@@ -334,7 +334,7 @@ Firmware direction for picture work:
 
 RS-MS1 text and DPRS strings are app-level byte streams. D-Star RF then splits those bytes into normal DV slow data or DV fast data.
 
-Web-originated RS-MS1 text uses normal DV slow app data and no added fill padding by default:
+Web-originated RS-MS1 text defaults to normal DV app data, but the firmware can send it with D-Star DV Fast Data when `useFastWebText` or the per-request `AppUseFastData` flag is enabled. In either transport mode, it uses no added fill padding by default:
 
 ```text
 AppDataTxLeadFillFrames=0

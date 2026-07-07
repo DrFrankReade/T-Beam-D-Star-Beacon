@@ -4,6 +4,7 @@
 results/
 src/data/config.txt
 src/data/networks.txt
+include/web_index_generated.h
 __pycache__/
 # Prerequisites
 *.d
